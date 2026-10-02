@@ -1,0 +1,19 @@
+# piboy-linksd —— PIBOY 收藏导航后端（~/projects/links）
+# 密钥与参数从项目根 .env 读取（改密码只编辑 .env，不动 /etc）
+[Unit]
+Description=PIBOY links backend (piboy-linksd)
+After=network.target
+
+[Service]
+User=piboy
+Group=piboy
+WorkingDirectory=/home/piboy/projects/links
+EnvironmentFile=/home/piboy/projects/links/.env
+Environment=LINKS_LISTEN_ADDR=127.0.0.1:8092
+Environment=LINKS_DATA_DIR=/home/piboy/projects/links/data
+ExecStart=/home/piboy/projects/links/dist/piboy-linksd
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

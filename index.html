@@ -1,0 +1,3764 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PIBOY · 收藏</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --green: #2f8f57;
+      --green-dark: #247346;
+      --ink: #24322c;
+      --muted: #68766f;
+      --faint: #8a9790;
+      --bg: #f3f6f4;
+      --card: #fff;
+      --line: #e4ece7;
+      --red: #d9534f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden; /* 防止横向滚动条 */
+    }
+    button { font: inherit; cursor: pointer; }
+    input, select { font: inherit; }
+
+    /* ===== 收藏访问门槛（未登录时展示） ===== */
+    #coming-soon {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      user-select: none;
+    }
+    .gate { text-align: center; }
+    .gate h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .12em; color: var(--ink); }
+    .gate p { margin: 0 0 24px; color: var(--faint); font-size: 14px; letter-spacing: .2em; }
+    .gate button {
+      border: 1px solid var(--green);
+      background: var(--green);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 9px 26px;
+      cursor: pointer;
+    }
+    .gate button:hover { background: var(--green-dark); }
+    .gate-tip { display: block; margin-top: 14px; font-size: 12px; color: var(--faint); }
+
+    /* ===== 登录弹窗 ===== */
+    #login-overlay {
+      position: fixed;
+      inset: 0;
+      background: #24463255;
+      display: grid;
+      place-items: center;
+      z-index: 50;
+    }
+    /* hidden 必须盖过 display:grid，否则弹窗常显 */
+    #login-overlay[hidden] { display: none; }
+    .login-box {
+      width: min(88vw, 320px);
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px #24463240;
+    }
+    .login-box h3 { margin: 0 0 18px; font-size: 17px; }
+    .login-box input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: 0;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .login-box input:focus { border-color: var(--green); }
+    .login-box button {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      background: var(--green);
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 10px;
+    }
+    .login-box button:active { background: var(--green-dark); }
+    #login-msg { margin-top: 10px; font-size: 13px; min-height: 16px; color: var(--red); }
+
+    /* ===== 收藏页 ===== */
+    #app { display: none; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 4vw 14px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header .brand { display: flex; align-items: baseline; gap: 12px; }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: .08em; }
+    header .brand p { margin: 0; color: var(--faint); font-size: 13px; }
+    .toolbar { display: flex; gap: 8px; align-items: center; }
+    .toolbar button, .toolbar .tp-link {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .toolbar button:hover, .toolbar .tp-link:hover { color: var(--ink); border-color: var(--faint); }
+    .tag-head { margin-top: 8px; }
+    .tag-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px 6px 8px;
+    }
+    .tag-item {
+      font-size: 11px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 2px 8px;
+      cursor: pointer;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .tag-item:hover { border-color: var(--green); color: var(--green-dark); }
+    .tag-item.sel { background: var(--green); color: #fff; border-color: var(--green); }
+    .tag-item .n { opacity: .65; margin-left: 3px; }
+    .tag-empty { font-size: 12px; color: var(--faint); padding: 4px 6px; }
+    .tag-actions { display: inline-flex; gap: 6px; }
+    .tree-head .text-btn {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--faint);
+      width: auto;
+      height: auto;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      line-height: 1.4;
+    }
+    .tree-head .text-btn:hover { color: var(--green-dark); border-color: var(--green); }
+    #tag-edit-overlay {
+      position: fixed;
+      inset: 0;
+      background: #24463255;
+      display: grid;
+      place-items: center;
+      z-index: 70;
+    }
+    #tag-edit-overlay[hidden] { display: none; }
+    .tag-edit-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .tag-edit-row:nth-child(odd) { background: var(--bg); }
+    .tag-edit-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag-edit-row .cnt { color: var(--faint); font-size: 12px; }
+    .tag-edit-row .del {
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 15px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tag-edit-row .del:hover { color: var(--red); background: #fdeceb; }
+    .tag-empty-edit { padding: 24px; text-align: center; color: var(--faint); font-size: 14px; }
+    #trash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #24463255;
+      display: grid;
+      place-items: center;
+      z-index: 70;
+    }
+    #trash-overlay[hidden] { display: none; }
+    .trash-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .trash-row:nth-child(odd) { background: var(--bg); }
+    .trash-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .trash-row .sub { color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+    .trash-row .res {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      font-size: 12px;
+      border-radius: 8px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    .trash-row .res:hover { background: var(--green-dark); }
+    .trash-empty-list { padding: 24px; text-align: center; color: var(--faint); font-size: 14px; }
+
+    /* 添加链接卡片（点菜单后显示，纵向：输入框 + 操作提示） */
+    .card.add-card {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 12px 14px;
+      box-shadow: none;
+      border: 1px dashed var(--faint);
+      background: transparent;
+    }
+    .card.add-card:hover { transform: none; box-shadow: none; outline: 1px solid var(--green); }
+    .card.add-card input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      color: var(--ink);
+      outline: 0;
+    }
+    .card.add-card input:focus { border-color: var(--green); }
+    .card.add-card input::placeholder { color: var(--faint); }
+    .card.add-card .add-tip { font-size: 11px; color: var(--faint); padding: 0 4px; }
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 2px 10px #24463212;
+      margin-bottom: 10px;
+    }
+    .search-bar input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: 0;
+      color: var(--ink);
+    }
+    .search-bar input:focus { border-color: var(--green); }
+    .search-bar input::-webkit-search-cancel-button,
+    .search-bar input::-webkit-clear-button { -webkit-appearance: none; display: none; }
+    .search-bar .search-clear {
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 16px;
+      width: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .search-bar .search-clear:hover { background: var(--bg); color: var(--red); }
+    .search-results { display: grid; gap: 10px; }
+    .search-results .mtitle { font-size: 13px; color: var(--muted); padding: 0 4px 4px; }
+    .add-matches { margin-top: 12px; display: grid; gap: 10px; }
+    .add-matches .mtitle { font-size: 13px; color: var(--red); padding: 0 4px; }
+
+    /* TAG 提示条：未选 TAG 时显示在右侧列表顶部 */
+    .tag-hint {
+      background: #fdf6ec;
+      color: #9a6b1f;
+      font-size: 13px;
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+    /* 分类信息条：点击含子分类的分类时显示在右侧列表顶部 */
+    .sub-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #e7f3ec;
+      color: var(--muted);
+      font-size: 13px;
+      border-radius: 10px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+    }
+    .sub-bar .sub-check {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      color: var(--green-dark);
+      font-weight: 600;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .sub-bar .sub-check input { margin: 0; cursor: pointer; }
+    #sync-btn.dirty { border-color: #e0a63c; color: #9a6b1f; background: #fdf3e3; }
+
+    #hint {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 4vw;
+      font-size: 13px;
+      color: var(--faint);
+      min-height: 18px;
+    }
+
+    /* 布局：分类树 + 链接（应用式：固定视口内，左右面板各自滚动） */
+    #app.show {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #layout {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 16px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px 4vw 12px;
+      align-items: stretch;
+    }
+
+    /* 分类树 */
+    #tree-panel {
+      flex: none;
+      width: 240px;
+      background: var(--card);
+      border-radius: 14px;
+      overflow-y: auto;
+      padding-bottom: 36px; /* 给底部备案留白，避免遮挡点击 */
+      box-sizing: border-box;
+      box-shadow: 0 2px 10px #24463212;
+      padding: 10px;
+      position: sticky;
+      top: 12px;
+    }
+    .tree-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px 8px;
+      font-size: 13px;
+      color: var(--faint);
+    }
+    .tree-head button {
+      border: 0;
+      background: var(--green);
+      color: #fff;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1;
+    }
+    #tree { list-style: none; margin: 0; padding: 0; }
+    #tree ul { list-style: none; margin: 0; padding: 0 0 0 14px; }
+    #tree li { position: relative; }
+    .node {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      padding: 6px 6px;
+      border-radius: 8px;
+      text-align: left;
+    }
+    .node:hover { background: var(--bg); }
+    .node.sel { background: #e7f3ec; color: var(--green-dark); font-weight: 600; }
+    .node .tw {
+      flex: none;
+      width: 16px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--faint);
+    }
+    .node .nm {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .node .cnt { flex: none; font-size: 11px; color: var(--faint); margin-right: 2px; }
+    .node .op {
+      flex: none;
+      display: none;
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .node .op:hover { color: var(--red); background: #fdeceb; }
+    .node:hover .op { display: inline-block; }
+    .node .op.add { color: var(--green); }
+    .node .op.add:hover { background: #e7f3ec; }
+    .node.newcat-input, .rename-input {
+      display: block;
+      width: 100%;
+      border: 1px solid var(--green);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 13px;
+      outline: 0;
+      margin: 2px 0;
+      color: var(--ink);
+    }
+    .tree-empty { font-size: 12px; color: var(--faint); padding: 4px 6px; }
+
+    /* 链接卡片 */
+    #links {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr); /* 列宽固定为容器宽，长标题在卡片内截断，不撑出视口 */
+      gap: 10px;
+      overflow-y: auto;
+      align-content: start;
+      padding-right: 2px;
+      padding-bottom: 36px; /* 给底部备案留白，避免遮挡点击 */
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      padding-right: 20px; /* 右侧操作图标离右缘留足空间 */
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 10px #24463212;
+      text-decoration: none;
+      color: var(--ink);
+      transition: transform .08s ease, box-shadow .08s ease;
+      -webkit-user-drag: none; /* 阻止 <a> 原生链接拖拽，让自实现拖拽接管 */
+    }
+    .card:hover { transform: translateY(-1px); box-shadow: 0 6px 18px #2446321e; }
+    .card img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      flex: none;
+      background: var(--line);
+    }
+    .card .meta { flex: 1; min-width: 0; }
+    .card .title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card .host {
+      font-size: 12px;
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card .del, .card .edit {
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 16px;
+      line-height: 1;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .1s ease, color .1s ease;
+    }
+    .card:hover .del, .card:hover .edit { opacity: 1; }
+    .card .del:hover { color: var(--red); }
+    .card .edit:hover { color: var(--green-dark); background: #e7f3ec; }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+      align-items: center;
+      justify-content: flex-start; /* 左对齐：标签放在链接文字下方 */
+    }
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      background: var(--line);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 1px 8px; /* 左右对称，文字与边框居中 */
+      cursor: default;
+      white-space: nowrap;
+    }
+    .tag-chip .tag-x {
+      display: none;
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 11px;
+      line-height: 1;
+      padding: 0 2px;
+      margin-left: 3px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .tag-chip:hover .tag-x { display: inline-block; }
+    .tag-chip .tag-x:hover { color: var(--red); }
+    .tag-add {
+      border: 1px dashed var(--faint);
+      background: transparent;
+      color: var(--faint);
+      font-size: 11px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      padding: 0;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .1s ease;
+    }
+    .card:hover .tag-add { opacity: 1; }
+    .tag-input {
+      border: 1px solid var(--green);
+      border-radius: 999px;
+      font-size: 11px;
+      padding: 1px 8px;
+      width: 90px;
+      outline: 0;
+      color: var(--ink);
+    }
+    .card .title-input {
+      width: 100%;
+      min-width: 120px;
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font: inherit;
+      font-size: 14px;
+      outline: 0;
+      color: var(--ink);
+    }
+    .card.removing { opacity: 0; transform: scale(.96); transition: all .18s ease; }
+    .reach-dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-left: 4px;
+    }
+    .reach-dot.red { background: var(--red); box-shadow: 0 0 4px var(--red); }
+    .reach-dot.green { background: var(--green); box-shadow: 0 0 4px var(--green); }
+    .reach-dot.gray { background: var(--faint); opacity: .5; }
+    .top-badge {
+      flex: none;
+      font-size: 12px;
+      color: var(--green-dark);
+      background: #e7f3ec;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 12px 0 4px;
+    }
+    .pager button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      padding: 5px 16px;
+      border-radius: 999px;
+    }
+    .pager button:hover:not(:disabled) { border-color: var(--green); color: var(--green-dark); }
+    .pager button:disabled { opacity: .4; cursor: default; }
+    .pager span { font-size: 13px; color: var(--faint); }
+    /* 可达性检查标记 */
+    .card.unreachable { border-left: 3px solid var(--red); background: #fdf3f3; }
+    .card.skipped { opacity: .55; }
+
+    .empty { text-align: center; color: var(--faint); font-size: 14px; padding: 48px 0; }
+
+    /* ===== 首页方块视图（「首页展示」分类） ===== */
+    #homegrid { display: flex; flex-direction: column; gap: 16px; }
+    .hg-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    /* 首页方块：favicon在前 + 文字在后（最长16汉字截断），方框，横向一排8个（窄屏5个） */
+    .hg-square {
+      width: calc((100% - 4 * 10px) / 5); /* 一排5个：文字区可容纳10+汉字 */
+      min-width: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+      position: relative;
+      box-sizing: border-box;
+    }
+    .hg-square:hover { border-color: var(--green); box-shadow: 0 3px 12px #2446321c; }
+    .hg-square img { width: 20px; height: 20px; border-radius: 5px; background: var(--line); flex: none; }
+    .hg-square .t {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 16em; /* 最长约16个汉字，超出省略 */
+    }
+    .hg-square .del {
+      position: absolute;
+      top: -6px;
+      right: -2px;
+      border: 0;
+      background: var(--card);
+      color: var(--faint);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 13px;
+      line-height: 1;
+      box-shadow: 0 1px 4px #2446322e;
+      opacity: 0;
+    }
+    .hg-square:hover .del { opacity: 1; }
+    .hg-square .del:hover { color: var(--red); }
+    .hg-group h3 {
+      margin: 4px 0 8px;
+      font-size: 13px;
+      color: var(--faint);
+      font-weight: 600;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 4px 0 8px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+    .hot-lbl {
+      font-size: 13px;
+      color: var(--faint);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .hot-ctl { display: inline-flex; gap: 6px; flex: none; }
+    .hot-ctl button {
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .hot-ctl button:hover:not(:disabled) { border-color: var(--green); color: var(--green-dark); }
+    .hot-ctl button:disabled { opacity: .4; cursor: default; }
+    @media (max-width: 900px) { .hg-square { width: calc((100% - 3 * 8px) / 4); } }
+    @media (max-width: 480px) { .hg-square { width: calc((100% - 2 * 6px) / 3); } }
+
+    /* ===== 拖拽排序 ===== */
+    /* 无高亮框：位置一律靠绿色插入线指示（拖动源也不高亮） */
+    .drop-active { outline: 2px solid var(--green); background: #e7f3ec; }
+    .drop-line {
+      height: 3px;
+      background: var(--green);
+      border-radius: 3px;
+      margin: -1px 0;
+      box-shadow: 0 0 5px var(--green);
+      pointer-events: none;
+      width: 100%; /* 撑满所在行，缩进层级自然体现长度 */
+    }
+    .node[draggable="true"] { cursor: grab; }
+    .node[draggable="true"]:active { cursor: grabbing; }
+    .card[draggable="true"] { cursor: grab; }
+
+    /* 备案 */
+    .icp {
+      display: block;
+      text-align: center;
+      padding: 0 0 30px;
+      color: var(--faint);
+      font-size: 12px;
+      text-decoration: none;
+    }
+
+    /* ===== 导入对比弹窗 ===== */
+    #diff-overlay {
+      position: fixed;
+      inset: 0;
+      background: #24463255;
+      display: grid;
+      place-items: center;
+      z-index: 60;
+    }
+    #diff-overlay[hidden] { display: none; }
+    .diff-box {
+      width: min(94vw, 760px);
+      max-height: 86vh;
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px #24463240;
+      display: flex;
+      flex-direction: column;
+    }
+    .diff-head {
+      padding: 18px 20px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .diff-head h3 { margin: 0 0 6px; font-size: 17px; }
+    .diff-summary { font-size: 13px; color: var(--muted); }
+    .diff-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 20px 16px;
+    }
+    .diff-sec { margin-top: 14px; }
+    .diff-sec h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: var(--faint);
+      font-weight: 600;
+    }
+    .diff-sec h4 .badge {
+      background: var(--line);
+      border-radius: 999px;
+      padding: 1px 8px;
+      margin-left: 6px;
+      font-weight: 500;
+    }
+    .diff-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .diff-row:nth-child(odd) { background: var(--bg); }
+    .diff-row .tag {
+      flex: none;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .tag.browser { background: #e7f3ec; color: var(--green-dark); }
+    .tag.server { background: #eef1f6; color: #55617a; }
+    .tag.diff { background: #fdf3e3; color: #9a6b1f; }
+    .diff-row .nm {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .diff-row .sub { flex: none; color: var(--faint); font-size: 12px; }
+    .diff-row .titles {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .diff-row .titles .t1 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .diff-row .titles .t2 { font-size: 12px; color: var(--green-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .diff-row .opt {
+      flex: none;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .diff-foot {
+      padding: 12px 20px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .diff-foot .cnt { font-size: 13px; color: var(--muted); }
+    .diff-foot button {
+      border: 0;
+      border-radius: 10px;
+      padding: 9px 18px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    #diff-apply { background: var(--green); color: #fff; }
+    #diff-apply:active { background: var(--green-dark); }
+    #diff-apply:disabled { background: var(--line); color: var(--faint); cursor: default; }
+    #diff-close { background: var(--bg); color: var(--muted); margin-right: 8px; }
+    #diff-empty { padding: 26px; text-align: center; color: var(--faint); font-size: 14px; }
+
+    /* ===== 公开首页 ===== */
+    #home-page { display: none; min-height: 100vh; padding: 0 0 40px; }
+    .hp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 4vw;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .hp-header .brand { display: flex; align-items: baseline; gap: 12px; }
+    .hp-header h1 { margin: 0; font-size: 22px; letter-spacing: .08em; }
+    .hp-header .brand p { margin: 0; color: var(--faint); font-size: 13px; }
+    /* 首页搜索框 */
+    .hp-search {
+      flex: 1;
+      max-width: 440px;
+      margin: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 6px 6px 14px;
+    }
+    .hp-search:focus-within { border-color: var(--green); }
+    .hp-search-ico { flex: none; color: var(--faint); }
+    .hp-search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .hp-search input::placeholder { color: var(--faint); }
+    .hp-search input::-webkit-search-cancel-button,
+    .hp-search input::-webkit-clear-button { -webkit-appearance: none; display: none; }
+    .hp-search .hp-search-clear {
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      font-size: 16px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      line-height: 1;
+      cursor: pointer;
+      flex: none;
+    }
+    .hp-search .hp-search-clear:hover { background: var(--bg); color: var(--red); }
+    /* 首页搜索结果标题 */
+    .home-search-head {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 4px 4px 0;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+    .hp-edit {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .hp-edit:hover { color: var(--ink); border-color: var(--faint); }
+    .hp-main { max-width: 1100px; margin: 6px auto 0; padding: 0 4vw; }
+
+    /* 备案：固定在最底部，仅文字可点（不占满整行，不遮挡面板点击） */
+    .icp {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 6px;
+      color: var(--faint);
+      font-size: 12px;
+      text-decoration: none;
+      z-index: 20;
+      white-space: nowrap;
+    }
+    .icp:hover { color: var(--muted); }
+    .icp:hover { color: var(--muted); }
+
+    /* 移动端：分类树折叠为顶部横条 */
+    @media (max-width: 720px) {
+      #layout { flex-direction: column; }
+      #tree-panel { width: 100%; max-height: 28vh; }
+      #links { width: 100%; }
+      /* 首页头部换行：搜索框占满整行 */
+      .hp-header { flex-wrap: wrap; }
+      .hp-search { order: 3; flex: 1 1 100%; max-width: none; margin: 4px 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 公开首页（方块导航展示页） -->
+  <div id="home-page">
+    <header class="hp-header">
+      <div class="brand">
+        <h1>PIBOY</h1>
+        <p>收藏导航</p>
+      </div>
+      <div class="hp-search">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hp-search-ico"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3 -4.3"/></svg>
+        <input id="home-search" type="search" placeholder="搜索 URL / 标题 / TAG / 分类…" autocomplete="off" spellcheck="false">
+        <button id="home-search-clear" type="button" class="hp-search-clear" title="清除搜索" hidden>×</button>
+      </div>
+      <a class="hp-edit" href="#/edit">管理编辑</a>
+    </header>
+    <main class="hp-main">
+      <div id="home-links"></div>
+    </main>
+  </div>
+
+  <!-- 收藏导航 · 访问门槛（未登录时展示；点击按钮或双击唤出登录弹窗） -->
+  <div id="coming-soon">
+    <div class="gate">
+      <h1>PIBOY</h1>
+      <p>收藏导航</p>
+      <button id="gate-enter" type="button">输入密码进入</button>
+      <span class="gate-tip">私人收藏导航 · 凭密码访问</span>
+    </div>
+  </div>
+
+  <!-- 登录弹窗（双击建设中页面出现） -->
+  <div id="login-overlay" hidden>
+    <div class="login-box">
+      <h3>管理员登录</h3>
+      <input id="pwd-input" type="password" placeholder="管理密码" autocomplete="off">
+      <button id="login-btn" type="button">进入</button>
+      <div id="login-msg"></div>
+    </div>
+  </div>
+
+  <!-- 收藏页 -->
+  <div id="app">
+    <header>
+      <div class="brand">
+        <h1>PIBOY</h1>
+        <p>收藏</p>
+      </div>
+      <div class="toolbar">
+        <a class="tp-link" href="#/" title="查看首页">首页</a>
+        <button id="add-link-btn" type="button" title="添加链接（未分类）">＋ 添加链接</button>
+        <button id="sync-btn" type="button" title="手动同步到服务器">…</button>
+        <button id="search-btn" type="button" title="搜索链接（URL/标题/TAG/分类）">搜索</button>
+        <button id="check-btn" type="button" title="检查当前分类下链接的可达性">检查可达</button>
+        <button id="top-btn" type="button" title="按点击次数排序查看">点击排行</button>
+        <button id="trash-btn" type="button" title="最近删除的链接（本地，可恢复）">最近删除</button>
+        <button id="clean-btn" type="button" title="删除所有非首页展示的分类（其下链接变为未分类）">清理分类</button>
+        <button id="import-btn" type="button">导入收藏夹</button>
+        <button id="logout-btn" type="button">退出</button>
+      </div>
+    </header>
+
+    <div id="hint"></div>
+
+    <div id="layout">
+      <aside id="tree-panel">
+        <div class="tree-head"><span>分类</span><button id="add-cat-btn" type="button" title="新增根分类"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        <ul id="tree"></ul>
+        <div class="tree-head tag-head">
+          <span>TAG 云</span>
+          <span class="tag-actions">
+            <button id="tag-edit-btn" type="button" class="text-btn" title="管理全部标签">编辑</button>
+            <button id="tag-clear" type="button" class="text-btn" title="放弃所有 TAG 筛选">清除筛选</button>
+          </span>
+        </div>
+        <div id="tag-cloud" class="tag-cloud"></div>
+        <!-- 编辑 TAG 弹窗 -->
+        <div id="tag-edit-overlay" hidden>
+          <div class="diff-box">
+            <div class="diff-head">
+              <h3>编辑标签</h3>
+              <div class="diff-summary" id="tag-edit-summary"></div>
+            </div>
+            <div class="diff-body" id="tag-edit-body"></div>
+            <div class="diff-foot">
+              <span class="cnt" id="tag-edit-cnt"></span>
+              <button id="tag-edit-close" type="button" class="text-btn">关闭</button>
+            </div>
+          </div>
+        </div>
+        <!-- 最近删除弹窗 -->
+        <div id="trash-overlay" hidden>
+          <div class="diff-box">
+            <div class="diff-head">
+              <h3>最近删除</h3>
+              <div class="diff-summary" id="trash-summary"></div>
+            </div>
+            <div class="diff-body" id="trash-body"></div>
+            <div class="diff-foot">
+              <span class="cnt" id="trash-cnt"></span>
+              <button id="trash-empty-btn" type="button" class="text-btn">清空全部</button>
+              <button id="trash-close" type="button" class="text-btn">关闭</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <section id="links"></section>
+    </div>
+  </div>
+
+  <input type="file" id="import-file" accept=".html,text/html" hidden>
+
+  <!-- 导入对比弹窗 -->
+  <div id="diff-overlay" hidden>
+    <div class="diff-box">
+      <div class="diff-head">
+        <h3>导入对比</h3>
+        <div class="diff-summary" id="diff-summary"></div>
+      </div>
+      <div class="diff-body" id="diff-body"></div>
+      <div class="diff-foot">
+        <span class="cnt" id="diff-cnt"></span>
+        <span>
+          <button id="diff-close" type="button">关闭</button>
+          <button id="diff-apply" type="button">应用所选</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <a class="icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026130306号-1</a>
+
+  <script>
+    // ================= 本地优先数据层 =================
+    // 编辑全在本地（localStorage），dirty 标记未同步；手动/每分钟全量同步到服务器
+    const DATA_KEY = 'piboy-links-data';
+    const CLICKS_KEY = 'piboy-links-clicks';
+    let dirty = false;
+    let syncing = false;
+    // 本地点击记录：{href: 次数}，仅存本地不同步服务器
+    let clicks = {};
+    try { clicks = JSON.parse(localStorage.getItem(CLICKS_KEY) || '{}'); } catch (e) { clicks = {}; }
+    // 最近访问：{href: 最近点击时间戳}，独立 key（旧数据无此项，从零开始），仅存本地不同步服务器
+    const CLICKS_RECENT_KEY = 'piboy-links-clicks-recent';
+    let recentClicks = {};
+    try { recentClicks = JSON.parse(localStorage.getItem(CLICKS_RECENT_KEY) || '{}'); } catch (e) { recentClicks = {}; }
+    function recordClick(href) {
+      if (!href) return;
+      clicks[href] = (clicks[href] || 0) + 1;
+      recentClicks[href] = Date.now();
+      try {
+        localStorage.setItem(CLICKS_KEY, JSON.stringify(clicks));
+        localStorage.setItem(CLICKS_RECENT_KEY, JSON.stringify(recentClicks));
+      } catch (e) {}
+    }
+    function clickCount(href) { return clicks[href] || 0; }
+    // 最近删除（仅本地，不同步服务器）：最多保留 20 条
+    const TRASH_KEY = 'piboy-links-trash';
+    let trash = [];
+    try { trash = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]'); } catch (e) { trash = []; }
+    if (!Array.isArray(trash)) trash = [];
+    function saveTrash() {
+      trash = trash.slice(0, 20);
+      try { localStorage.setItem(TRASH_KEY, JSON.stringify(trash)); } catch (e) {}
+    }
+    // 删除链接：先存入本地回收站（后悔可捡回），再移除
+    function deleteLinkLocal(link) {
+      trash.unshift(Object.assign({}, link, { _trashedAt: Date.now() }));
+      trash = trash.filter((r, i) => r.id !== link.id || i === 0); // 同 id 去重，保留最新
+      saveTrash();
+      links = links.filter(l => l.id !== link.id);
+      commit();
+    }
+    // 捡回：恢复链接（原分类若已不存在则归未分类）
+    function restoreTrash(rec) {
+      if (!rec || rec.id === undefined) return;
+      const catId = (rec.categoryId && categories.some(c => c.id === rec.categoryId)) ? rec.categoryId : '';
+      const l = Object.assign({}, rec);
+      delete l._trashedAt;
+      l.categoryId = catId;
+      links.push(l);
+      trash = trash.filter(r => r.id !== rec.id);
+      saveTrash();
+      commit();
+      renderTrashList();
+      showHint('已恢复：' + (l.title || l.href));
+    }
+    function renderTrashList() {
+      const body = $('trash-body');
+      if (!body) return;
+      $('trash-summary').textContent = '删除后保存在本机浏览器（不同步服务器），最多保留 20 条';
+      body.innerHTML = '';
+      if (!trash.length) {
+        body.innerHTML = '<div class="trash-empty-list">暂无最近删除的链接</div>';
+        $('trash-cnt').textContent = '';
+        $('trash-empty-btn').style.display = 'none';
+        return;
+      }
+      $('trash-cnt').textContent = '共 ' + trash.length + ' 条';
+      $('trash-empty-btn').style.display = '';
+      trash.forEach(rec => {
+        const row = document.createElement('div');
+        row.className = 'trash-row';
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = rec.title || rec.href;
+        const sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = hostOf(rec.href) + ' · ' + (new Date(rec._trashedAt || Date.now())).toLocaleString('zh-CN', { hour12: false });
+        const res = document.createElement('button');
+        res.className = 'res';
+        res.textContent = '捡回';
+        res.addEventListener('click', () => restoreTrash(rec));
+        row.append(nm, sub, res);
+        body.appendChild(row);
+      });
+    }
+
+    function newId(prefix) {
+      return (prefix || '') + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    }
+    function saveLocal() {
+      try { localStorage.setItem(DATA_KEY, JSON.stringify({ categories, links })); }
+      catch (e) { showHint('本地存储失败（可能已满），请尽快同步', true); }
+    }
+    // 本地修改后统一落库 + 标记未同步 + 刷新界面
+    function commit() {
+      dirty = true;
+      saveLocal();
+      renderSyncBadge();
+      renderTree();
+      renderTagCloud();
+      renderSelect();
+      renderLinks();
+    }
+    function renderSyncBadge() {
+      const b = $('sync-btn');
+      if (!b) return;
+      b.classList.toggle('dirty', !!dirty);
+      b.textContent = dirty ? '● 未同步' : '已同步';
+    }
+    async function pullFromServer() {
+      const res = await fetch('/api/links/');
+      if (!res.ok) { showHint('从服务器加载失败', true); return false; }
+      const d = await res.json();
+      categories = d.categories || [];
+      links = d.links || [];
+      dirty = false;
+      saveLocal();
+      renderSyncBadge();
+      return true;
+    }
+    // 首次/进入页面时载入数据：本地有则用本地，否则拉服务器（本地为空时绝不覆盖服务器）
+    async function initData() {
+      const raw = localStorage.getItem(DATA_KEY);
+      if (raw) {
+        try {
+          const d = JSON.parse(raw);
+          if (d && Array.isArray(d.categories) && Array.isArray(d.links)) {
+            categories = d.categories;
+            links = d.links;
+            dirty = false;
+            renderSyncBadge();
+            return;
+          }
+        } catch (e) { /* 本地损坏则回退服务器 */ }
+      }
+      await pullFromServer();
+    }
+    // 全量同步到服务器（校验：本地无数据时不调用；服务器错误会拒绝覆盖）
+    async function syncNow() {
+      if (syncing) return;
+      syncing = true;
+      const b = $('sync-btn');
+      if (b) { b.disabled = true; b.textContent = '同步中…'; }
+      try {
+        const res = await fetch('/api/links/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Password': adminPwd() },
+          body: JSON.stringify({ categories, links }),
+        });
+        if (res.status === 401) { handleAuthFail(); return; }
+        const d = await res.json().catch(() => ({}));
+        if (res.ok) {
+          dirty = false;
+          saveLocal();
+          showHint('已同步到服务器');
+        } else {
+          showHint('同步失败：' + (d.error || '服务器拒绝'), true);
+        }
+      } catch (e) {
+        showHint('同步失败：网络错误', true);
+      } finally {
+        syncing = false;
+        const b2 = $('sync-btn');
+        if (b2) b2.disabled = false;
+        renderSyncBadge();
+      }
+    }
+    // 防环：targetId 是否为 nodeId 自身或其后代（移动/复制分类时校验）
+    function isDescendantOrSelf(targetId, nodeId) {
+      let cur = targetId;
+      while (cur) {
+        if (cur === nodeId) return true;
+        const c = categories.find(x => x.id === cur);
+        if (!c) return false;
+        cur = c.parentId;
+      }
+      return false;
+    }
+    // 某分类（或其空串=根）下链接的最大 order（排末尾用）
+    function maxLinkOrder(catId) {
+      return links.reduce((m, l) => (l.categoryId === catId && l.order > m ? l.order : m), -1);
+    }
+    function maxCatOrder(parentId) {
+      return categories.reduce((m, c) => (c.parentId === parentId && c.order > m ? c.order : m), -1);
+    }
+    function catName(id) {
+      const c = categories.find(x => x.id === id);
+      return c ? c.name : '未分类';
+    }
+
+    // ================= 状态 =================
+    // 登录状态存 localStorage：换浏览器/清缓存前保持登录
+    let admin = !!localStorage.getItem('piboy-links-admin-pwd');
+    let selectedId = 'all'; // 'all' | 'none' | 分类ID
+    let collapsed = new Set(); // 折叠的分类ID
+    // 开关：点父分类时是否包含所有子分类的链接（不记忆，每次进入分类都重置为否）
+    let showSubLinks = false;
+    // TAG 筛选：多选，选中时右侧只看同时包含所有选中 TAG 的链接
+    let selectedTags = new Set();
+    // 添加模式：点「＋添加链接」右侧只显示添加入口
+    let adding = false;
+    // 首页热门区行数（每行5个，本地记忆，默认2行）
+    let hotRows = parseInt(localStorage.getItem('piboy-links-hot-rows') || '2', 10);
+    if (!(hotRows >= 1 && hotRows <= 6)) hotRows = 2;
+    // 搜索模式
+    let searching = false;
+    let searchQuery = '';
+    // 本次添加会话中新增的链接 id（保持显示在添加页下方，可继续操作）
+    let recentAdded = [];
+
+    const $ = (id) => document.getElementById(id);
+    const homePage = $('home-page');
+    const homeLinksEl = $('home-links');
+    const homeSearchEl = $('home-search');
+    const homeSearchClear = $('home-search-clear');
+    const comingSoon = $('coming-soon');
+    const app = $('app');
+    const overlay = $('login-overlay');
+    const pwdInput = $('pwd-input');
+    const loginMsg = $('login-msg');
+    const treeEl = $('tree');
+    const linksEl = $('links');
+    const hint = $('hint');
+
+    function adminPwd() { return localStorage.getItem('piboy-links-admin-pwd') || ''; }
+    function hostOf(href) { try { return new URL(href).hostname.replace(/^www\./, ''); } catch (e) { return href; } }
+    // favicon 由浏览器侧抓取（你本地有代理），多服务兜底，本地记忆已成功的服务
+    const FAV_MEM_KEY = 'piboy-links-fav-mem';
+    let favMem = {};
+    try { favMem = JSON.parse(localStorage.getItem(FAV_MEM_KEY) || '{}'); } catch (e) { favMem = {}; }
+    function faviconServices(href) {
+      const d = hostOf(href);
+      return [
+        'https://www.google.com/s2/favicons?domain=' + d + '&sz=64',
+        'https://icons.duckduckgo.com/ip3/' + d + '.ico',
+        'https://unavatar.io/' + d,          // 解析页面 <link rel=icon>（适用于根无图标、图标在CDN的站点）
+        'https://favicon.im/' + d,
+      ];
+    }
+    // 加载顺序：服务器 curl（国内站点可抓）→ 墙外服务（google/duckduckgo/unavatar/favicon.im）
+    // 本地记忆跳过已知不可用来源；成功后记住所用来源
+    // 记忆带 24h 时效：过期后重新尝试服务器（服务器抓取能力可能已变化，如新站点图标）
+    function getFavMem(d) {
+      const v = favMem[d];
+      if (!v || typeof v !== 'object' || !v.t) return undefined; // 旧格式/空 → 重新尝试
+      if (Date.now() - v.t > 24 * 3600 * 1000) return undefined;
+      return v.i;
+    }
+    function setFavMem(d, i) {
+      favMem[d] = { i, t: Date.now() };
+      try { localStorage.setItem(FAV_MEM_KEY, JSON.stringify(favMem)); } catch (e) {}
+    }
+    // 内网/本机域名判断（192.168.x / 10.x / 172.16-31 / 127 / localhost）
+    function isPrivateHost(d) {
+      if (d === 'localhost' || d === '::1') return true;
+      const parts = d.split('.');
+      if (parts.length >= 2) {
+        const nums = parts.map(Number);
+        if (nums.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
+          return nums[0] === 10 || nums[0] === 127 ||
+            (nums[0] === 192 && nums[1] === 168) ||
+            (nums[0] === 172 && nums[1] >= 16 && nums[1] <= 31);
+        }
+      }
+      return false;
+    }
+    function setFavicon(img, href) {
+      const d = hostOf(href);
+      // 内网/本机：浏览器直接取站点图标（服务器访问不到内网）
+      if (isPrivateHost(d)) {
+        img.onerror = () => { img.remove(); };
+        img.src = 'https://' + d + '/favicon.ico';
+        return;
+      }
+      const steps = ['/api/links/favicon?domain=' + encodeURIComponent(d) + '&url=' + encodeURIComponent(href)].concat(faviconServices(href));
+      let step = 0;
+      const mem = getFavMem(d);
+      if (mem !== undefined) step = mem + 1; // 跳过已记忆的失败/成功前缀
+      if (step >= steps.length) step = steps.length - 1;
+      img.onload = () => { if (step > 0) setFavMem(d, step - 1); }; // 记住成功的浏览器来源
+      img.onerror = () => {
+        if (step >= steps.length - 1) { setFavMem(d, -1); img.remove(); return; }
+        setFavMem(d, step); // 记录该来源失败，下次从下一个开始
+        step++;
+        img.src = steps[step];
+      };
+      img.src = steps[step];
+    }
+
+    function showHint(text, isError) {
+      hint.textContent = text;
+      hint.style.color = isError ? 'var(--red)' : 'var(--faint)';
+    }
+
+    // ================= 建设中 / 登录 =================
+    async function showApp() {
+      comingSoon.style.display = 'none';
+      homePage.style.display = 'none';
+      app.classList.add('show');
+      await initData(); // 本地有数据用本地，否则从服务器拉取
+      load();
+    }
+
+    // 双击建设中页面 → 登录弹窗
+    comingSoon.addEventListener('dblclick', () => {
+      overlay.hidden = false;
+      pwdInput.value = '';
+      pwdInput.focus();
+    });
+    // 门槛页「输入密码进入」按钮 → 登录弹窗
+    const gateEnter = $('gate-enter');
+    if (gateEnter) gateEnter.addEventListener('click', () => {
+      overlay.hidden = false;
+      pwdInput.value = '';
+      pwdInput.focus();
+    });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
+
+    $('login-btn').addEventListener('click', doLogin);
+    pwdInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+    async function doLogin() {
+      const pwd = pwdInput.value;
+      if (!pwd) return;
+      loginMsg.textContent = '验证中…';
+      loginMsg.style.color = 'var(--faint)';
+      const res = await fetch('/api/links/check', {
+        method: 'POST',
+        headers: { 'X-Admin-Password': pwd },
+      });
+      if (res.ok) {
+        localStorage.setItem('piboy-links-admin-pwd', pwd);
+        admin = true;
+        overlay.hidden = true;
+        showApp();
+      } else {
+        loginMsg.textContent = '密码不对';
+        loginMsg.style.color = 'var(--red)';
+      }
+    }
+
+    $('logout-btn').addEventListener('click', () => {
+      localStorage.removeItem('piboy-links-admin-pwd');
+      admin = false;
+      app.classList.remove('show');
+      comingSoon.style.display = 'grid';
+    });
+
+    // ================= 数据加载 =================
+    // ================= 数据加载（本地数据渲染；成功后回到该分类视图） =================
+    function load() {
+      ensureInitTags();
+      const home = categories.find(c => c.system);
+      if (selectedId === 'all' && home) selectedId = home.id;
+      renderTree();
+      renderTagCloud();
+      renderSelect();
+      renderLinks();
+    }
+
+    // ================= 分类树 =================
+    function childrenOf(parentId) {
+      // 同级按 order 排序（本地重排 order 后渲染顺序正确）
+      return categories.filter(c => c.parentId === parentId).sort((a, b) => a.order - b.order);
+    }
+    function depthOf(id) {
+      let d = 0, cur = id;
+      while (cur) {
+        const c = categories.find(x => x.id === cur);
+        if (!c) break;
+        cur = c.parentId; d++;
+      }
+      return d;
+    }
+    function linkCount(id) {
+      // 只统计本分类直接挂载的链接数（子分类的链接不计入）
+      return links.filter(l => l.categoryId === id).length;
+    }
+    // 分类路径名称（多级，如 ["工具","卫星"]）
+    function catPathOf(catId) {
+      if (!catId) return [];
+      const path = [];
+      let cur = catId;
+      while (cur) {
+        const c = categories.find(x => x.id === cur);
+        if (!c) break;
+        path.unshift(c.name);
+        cur = c.parentId;
+      }
+      return path;
+    }
+    // 初始 TAG：多级分类路径逐级拆分为多个标签（如 工具/卫星 → [工具, 卫星]）
+    // 兼容迁移：旧版生成的合并TAG（恰好等于路径合并串）也拆开；用户自定义含/的标签不动
+    function ensureInitTags() {
+      for (const l of links) {
+        if (!Array.isArray(l.tags)) l.tags = [];
+        if (l.categoryId) {
+          const path = catPathOf(l.categoryId);
+          if (!path.length) continue;
+          const joined = path.join('/');
+          if (!l.tags.length) {
+            l.tags = path.slice();
+          } else if (l.tags.length === 1 && l.tags[0] === joined) {
+            l.tags = path.slice();
+          }
+        }
+      }
+    }
+
+    // ===== TAG 云与筛选 =====
+    // 当前筛选池：选中 TAG 时 = 同时包含所有选中 TAG 的链接；否则全部链接
+    function candidateLinks() {
+      if (!selectedTags.size) return links;
+      return links.filter(l => {
+        const ts = l.tags || [];
+        for (const t of selectedTags) if (!ts.includes(t)) return false;
+        return true;
+      });
+    }
+    // 当前右侧实际显示的链接（TAG筛选 / 搜索 / 排行 / 分类视图 统一取数）
+    function currentViewLinks() {
+      if (selectedId === 'top') {
+        const rows = links.map(l => ({ l, n: clickCount(l.href) })).filter(r => r.n > 0)
+          .sort((a, b) => b.n - a.n || (a.l.title || a.l.href).localeCompare(b.l.title || b.l.href));
+        const per = 20;
+        const total = Math.ceil(rows.length / per) || 1;
+        const p = Math.min(Math.max(topPage, 0), total - 1);
+        return rows.slice(p * per, p * per + per).map(r => r.l);
+      }
+      if (adding) return [];
+      if (searching) return searchLinks(searchQuery.trim());
+      if (selectedTags.size) return candidateLinks();
+      return visibleLinks();
+    }
+
+    // 渲染 TAG 云：按数量降序；选中 TAG 置顶；选中后只显示候选池中的其他 TAG
+    function renderTagCloud() {
+      const el = $('tag-cloud');
+      if (!el) return;
+      el.innerHTML = '';
+      const pool = candidateLinks();
+      const m = {};
+      for (const l of pool) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
+      const rows = Object.entries(m).filter(([t]) => !selectedTags.has(t))
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const make = (t, n, sel) => {
+        const s = document.createElement('span');
+        s.className = 'tag-item' + (sel ? ' sel' : '');
+        s.textContent = t;
+        const cnt = document.createElement('span');
+        cnt.className = 'n';
+        cnt.textContent = n;
+        s.appendChild(cnt);
+        s.addEventListener('click', () => {
+          // 若在点击排行视图，先退出回正常视图再应用 TAG 筛选
+          if (selectedId === 'top') {
+            selectedId = 'all';
+            topPage = 0;
+            renderTree();
+            renderSelect();
+          }
+          if (sel) selectedTags.delete(t); else selectedTags.add(t);
+          // 分类与 TAG 互斥：选中 TAG 时清掉分类选择
+          if (selectedId !== 'all' && selectedTags.size) {
+            selectedId = 'all';
+            renderTree();
+            renderSelect();
+          }
+          renderTagCloud();
+          renderLinks();
+          if (linksEl) linksEl.scrollTop = 0; // 自动滚动到列表最上面
+        });
+        return s;
+      };
+      for (const t of selectedTags) el.appendChild(make(t, m[t] || 0, true));
+      if (!rows.length && !selectedTags.size) {
+        const d = document.createElement('div');
+        d.className = 'tag-empty';
+        d.textContent = '暂无标签';
+        el.appendChild(d);
+      }
+      for (const [t, n] of rows) el.appendChild(make(t, n, false));
+    }
+
+    // ===== 编辑 TAG：展示全部 TAG + 数量，可删除（二次确认） =====
+    function renderTagEdit() {
+      const body = $('tag-edit-body');
+      if (!body) return;
+      const m = {};
+      for (const l of links) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
+      const rows = Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      $('tag-edit-summary').textContent = '共 ' + rows.length + ' 个标签，点击删除需确认';
+      body.innerHTML = '';
+      if (!rows.length) {
+        body.innerHTML = '<div class="tag-empty-edit">暂无标签</div>';
+        $('tag-edit-cnt').textContent = '';
+        return;
+      }
+      for (const [tag, n] of rows) {
+        const row = document.createElement('div');
+        row.className = 'tag-edit-row';
+        const nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = tag;
+        const cnt = document.createElement('span');
+        cnt.className = 'cnt';
+        cnt.textContent = n + ' 个链接';
+        const del = document.createElement('button');
+        del.className = 'del';
+        del.innerHTML = ticon('x', 15);
+        del.title = '删除标签';
+        del.addEventListener('click', () => {
+          if (!confirm('删除标签「' + tag + '」？将从 ' + n + ' 个链接中移除。')) return;
+          let removed = 0;
+          for (const l of links) {
+            if (l.tags && l.tags.includes(tag)) { l.tags = l.tags.filter(t => t !== tag); removed++; }
+          }
+          if (selectedTags.has(tag)) selectedTags.delete(tag);
+          commit();
+          renderTagEdit();
+        });
+        row.append(nm, cnt, del);
+        body.appendChild(row);
+      }
+      $('tag-edit-cnt').textContent = '删除后请在左侧「已同步」按钮上传';
+    }
+
+    // 该分类（含所有子孙）下是否存在链接（用于删除确认）
+    function catHasLinks(catId) {
+      if (links.some(l => l.categoryId === catId)) return true;
+      for (const c of categories) if (c.parentId === catId && catHasLinks(c.id)) return true;
+      return false;
+    }
+
+    function renderTree() {
+      treeEl.innerHTML = '';
+
+      // 固定节点：全部 / 未分类
+      const fixed = [
+        { id: 'all', name: '全部', depth: 0 },
+        { id: 'none', name: '未分类', depth: 0 },
+      ];
+      for (const f of fixed) {
+        const li = document.createElement('li');
+        li.appendChild(makeNode(f.id, f.name, f.depth, true, 0));
+        treeEl.appendChild(li);
+      }
+
+      const roots = childrenOf('');
+      if (!roots.length) {
+        const d = document.createElement('div');
+        d.className = 'tree-empty';
+        d.textContent = '暂无分类';
+        treeEl.appendChild(d);
+      }
+      for (const r of roots) treeEl.appendChild(buildNode(r, 1));
+    }
+
+    function buildNode(cat, depth) {
+      const li = document.createElement('li');
+      const kids = childrenOf(cat.id);
+      li.appendChild(makeNode(cat.id, cat.name, depth, kids.length > 0, cat.id));
+      if (kids.length && !collapsed.has(cat.id)) {
+        const ul = document.createElement('ul');
+        for (const k of kids) ul.appendChild(buildNode(k, depth + 1));
+        li.appendChild(ul);
+      }
+      return li;
+    }
+
+    // 顶层定义
+    let treeDragFrom = null;
+    let dragFromId = null;
+    let suppressClick = false;
+
+    function catSystem(catId) {
+      if (!catId) return false;
+      const c = categories.find(x => x.id === catId);
+      return !!(c && c.system);
+    }
+
+    function makeNode(id, name, depth, hasKids, catId) {
+      const div = document.createElement('div');
+      div.className = 'node' + (selectedId === id ? ' sel' : '');
+      div.dataset.id = id;
+      const isSys = catSystem(catId);
+
+      const tw = document.createElement('span');
+      tw.className = 'tw';
+      tw.textContent = hasKids ? (collapsed.has(id) ? '▸' : '▾') : '·';
+
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      if (isSys) nm.innerHTML = ticon('home', 13) + ' ' + escHtml(name);
+      else nm.textContent = name;
+
+      // 分类节点显示链接数
+      const cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      if (catId) cnt.textContent = linkCount(catId);
+      else cnt.textContent = (id === 'all' ? links.length : links.filter(l => !l.categoryId).length);
+
+      div.append(tw, nm, cnt);
+
+      // 管理操作（仅普通分类节点；系统分类不可删除）
+      if (catId) {
+        if (depthOf(catId) < 6) {
+          const add = document.createElement('button');
+          add.className = 'op add';
+          add.innerHTML = ticon('plus', 12);
+          add.title = '新增子分类';
+          add.addEventListener('click', (e) => { e.stopPropagation(); startNewCat(catId); });
+          div.appendChild(add);
+          if (isSys) add.title = '新增子分类';
+        }
+        // 重命名
+        const ren = document.createElement('button');
+        ren.className = 'op ren';
+        ren.innerHTML = ticon('pencil', 12);
+        ren.title = '重命名分类';
+        ren.addEventListener('click', (e) => { e.stopPropagation(); renameCategory(catId); });
+        div.appendChild(ren);
+        if (!isSys) {
+          const del = document.createElement('button');
+          del.className = 'op';
+          del.innerHTML = ticon('x', 15);
+          del.title = '删除分类（子分类与链接上移一级）';
+          del.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // 分类下没有任何链接（含子孙）时直接删除，不弹窗；有链接才确认
+            if (catHasLinks(catId)) {
+              if (!confirm('删除分类「' + name + '」？其下链接会上移一级。')) return;
+            }
+            delCategory(catId);
+          });
+          div.appendChild(del);
+        }
+      }
+
+      // 选中 / 折叠
+      div.addEventListener('click', () => {
+        if (suppressClick) { suppressClick = false; return; }
+        searching = false; // 点分类退出搜索
+        searchQuery = '';
+        if (selectedTags.size) { selectedTags.clear(); renderTagCloud(); } // 分类与TAG互斥
+        selectedId = id;
+        renderTree();
+        renderLinks();
+        renderSelect();
+      });
+      tw.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!hasKids) return;
+        if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+        renderTree();
+      });
+
+            // 拖拽（自实现 mouse 事件，兼容性好）
+      if (admin && catId) {
+        div.addEventListener('mousedown', (e) => dragStart(e, 'cat', catId));
+      }
+
+      return div;
+    }
+
+    // 新增分类：树内行内输入框
+    let newCatInput = null;
+
+    // —— 拖拽插入线：拖动排序时在目标前显示一条绿色指示线 ——
+    let dropLineEl = null;
+    // zone: before=同级前 / after=同级后 / down=成为子分类 / up=提升到父节点前
+    function showDropLine(node, zone) {
+      if (!dropLineEl) {
+        dropLineEl = document.createElement('div');
+        dropLineEl.className = 'drop-line';
+      }
+      if (dropLineEl.parentNode) dropLineEl.parentNode.removeChild(dropLineEl);
+      if (!node || !node.parentNode) return;
+      // 线从「文字开始处」绘制：容器起点 + 折叠箭头宽(16px)；down(成为子分类)再深一级缩进(14px)
+      const ml = (zone === 'down') ? '30px' : '16px';
+      dropLineEl.style.marginLeft = ml;
+      dropLineEl.style.width = 'calc(100% - ' + ml + ')';
+      const li = node.parentNode;
+      if (zone === 'after') {
+        // 同级后：插到目标所在 li 之后
+        li.parentNode.insertBefore(dropLineEl, li.nextSibling);
+      } else if (zone === 'down') {
+        // 成为子分类：线在节点与子列表之间（或节点正下方）
+        li.insertBefore(dropLineEl, node.nextSibling);
+      } else {
+        // before：同级前
+        li.insertBefore(dropLineEl, node);
+      }
+    }
+    // 命中区：上=同级前；右上=看上方邻居（有则放其下级，无则同级前）；下=同级后；右下=成为子分类
+    function hitZone(e, el) {
+      const rect = el.getBoundingClientRect();
+      const xr = (e.clientX - rect.left) / rect.width;
+      const above = e.clientY < rect.top + rect.height / 2;
+      if (above) return xr > 2 / 3 ? 'upRight' : 'before';
+      return xr > 2 / 3 ? 'down' : 'after';
+    }
+    // 返回 catId 的前一个同级兄弟（紧邻上方），没有则 null
+    function prevSiblingOf(catId) {
+      const cat = categories.find(c => c.id === catId);
+      if (!cat) return null;
+      const sibs = categories.filter(c => c.parentId === cat.parentId).sort((a, b) => a.order - b.order);
+      const idx = sibs.findIndex(c => c.id === catId);
+      return idx > 0 ? sibs[idx - 1] : null;
+    }
+    // ===== 自实现拖拽（mousedown/mousemove/mouseup，兼容所有浏览器，避免 HTML5 DnD 的 drop 不触发问题）=====
+    let dragState = null;   // {kind:'cat'|'link', id, startX, startY, moved}
+    let dropTarget = null;  // {el, zone}
+
+    function dragStart(e, kind, id) {
+      if (e.button !== 0) return;
+      if (e.target.closest && e.target.closest('button')) return; // 按钮不启动拖拽
+      dragState = { kind, id, startX: e.clientX, startY: e.clientY, moved: false };
+      document.body.style.userSelect = 'none';
+    }
+
+    function dragFindTarget(e) {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || !el.closest) return null;
+      if (dragState.kind === 'link') {
+        const card = el.closest('.card[data-id]');
+        if (card && card.dataset.id !== dragState.id) return { el: card, zone: 'card' };
+        const node = el.closest('.node[data-id]');
+        if (node) {
+          const id = node.dataset.id;
+          if (id === 'none') return { el: node, zone: 'none' }; // 拖到未分类：去掉分类
+          if (id !== 'all') return { el: node, zone: hitZone(e, node) };
+        }
+        return null;
+      }
+      const node = el.closest('.node[data-id]');
+      if (node && node.dataset.id !== 'all' && node.dataset.id !== 'none' && node.dataset.id !== dragState.id) {
+        return { el: node, zone: hitZone(e, node) };
+      }
+      return null;
+    }
+
+    function clearDropActive() {
+      document.querySelectorAll('.drop-active').forEach(el => el.classList.remove('drop-active'));
+    }
+    // 按 zone 显示线（upRight 特殊处理：线跳到上方同级的下级）
+    function showLineForTarget(dt, e) {
+      if (!dt) { hideDropLine(); clearDropActive(); return; }
+      const el = dt.el;
+      if (dragState && dragState.kind === 'link' && dt.zone !== 'card') {
+        // 链接拖到树分类（含未分类）：只高亮目标，不显示绿线
+        hideDropLine();
+        clearDropActive();
+        el.classList.add('drop-active');
+        return;
+      }
+      clearDropActive();
+      if (dt.zone === 'upRight') {
+        const prev = prevSiblingOf(el.dataset.id);
+        const pNode = prev ? treeEl.querySelector('[data-id="' + prev.id + '"]') : null;
+        if (pNode) showDropLine(pNode, 'down');
+        else showDropLine(el, 'before');
+      } else {
+        showDropLine(el, dt.zone === 'card' ? 'before' : dt.zone);
+      }
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX, dy = e.clientY - dragState.startY;
+      if (!dragState.moved && dx * dx + dy * dy < 49) return; // 7px 阈值
+      if (!dragState.moved) dragState.moved = true;
+      dropTarget = dragFindTarget(e);
+      showLineForTarget(dropTarget, e);
+    });
+
+    document.addEventListener('mouseup', (e) => {
+      if (!dragState) return;
+      const st = dragState;
+      dragState = null;
+      document.body.style.userSelect = '';
+      hideDropLine();
+      clearDropActive();
+      if (!st.moved) return; // 未拖动 = 普通点击
+      e.preventDefault();
+      suppressClick = true;
+      // 阻止 <a> 卡片的 click 导航（仅当发生了拖拽）
+      const stopNav = (ev) => { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', stopNav, true); };
+      document.addEventListener('click', stopNav, true);
+      const dt = dropTarget;
+      dropTarget = null;
+      if (!dt) return;
+      const targetId = dt.el.dataset.id;
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (st.kind === 'link') {
+        if (dt.zone === 'card') {
+          // 卡片间：同分类排序 / Ctrl 复制
+          if (ctrl) { cloneLinkTo(st.id, dt.el.dataset.cat || ''); return; }
+          const fl = links.find(l => l.id === st.id);
+          if (fl && fl.categoryId === dt.el.dataset.cat) reorderLinksWithin(st.id, targetId);
+          return;
+        }
+        // 拖到「未分类」：去掉分类
+        if (dt.zone === 'none') { moveLinkTo(st.id, ''); return; }
+        // 拖到树分类：移动 / Ctrl 复制
+        if (ctrl) cloneLinkTo(st.id, targetId);
+        else moveLinkTo(st.id, targetId);
+        return;
+      }
+      // 分类
+      if (ctrl) { cloneCatTo(st.id, targetId); return; }
+      if (dt.zone === 'down') moveCatTo(st.id, targetId);
+      else if (dt.zone === 'after') moveCatAfter(st.id, targetId);
+      else if (dt.zone === 'upRight') {
+        const prev = prevSiblingOf(targetId);
+        if (prev) moveCatTo(st.id, prev.id);
+        else moveCatBefore(st.id, targetId);
+      } else moveCatBefore(st.id, targetId);
+    });
+
+    function hideDropLine() {
+      if (dropLineEl && dropLineEl.parentNode) dropLineEl.parentNode.removeChild(dropLineEl);
+    }
+    function startNewCat(parentId) {
+      if (newCatInput) newCatInput.remove();
+      const input = document.createElement('input');
+      input.className = 'node newcat-input';
+      input.placeholder = '分类名，回车确认';
+      input.maxLength = 20;
+      input.dataset.parentId = parentId;
+      newCatInput = input;
+
+      if (parentId) {
+        // 挂在对应节点下
+        const node = treeEl.querySelector('[data-id="' + parentId + '"]');
+        const li = node.closest('li');
+        let ul = li.querySelector(':scope > ul');
+        if (!ul) { ul = document.createElement('ul'); li.appendChild(ul); }
+        ul.prepend(input);
+      } else {
+        treeEl.appendChild(input);
+      }
+      input.focus();
+
+      // finish 会防重入：回车提交会触发 renderTree 移除输入框 → blur 又触发 finish，
+      // 不加锁会重复建分类；Escape 取消也要先锁住。
+      let finishLocked = false;
+      const finish = async () => {
+        if (finishLocked) return;
+        finishLocked = true;
+        const name = input.value.trim();
+        newCatInput = null;
+        if (!name) { renderTree(); return; }
+        // 本地新建分类
+        if (parentId && isDescendantOrSelf(parentId, parentId)) { } // no-op（占位）
+        if (parentId && depthOf(parentId) >= 6) {
+          showHint('分类最多 6 层', true); renderTree(); return;
+        }
+        const c = {
+          id: newId('c'), name, parentId: parentId || '',
+          order: maxCatOrder(parentId || '') + 1, system: false,
+        };
+        categories.push(c);
+        collapsed.delete(parentId || '');
+        selectedId = c.id;
+        commit();
+        showHint('已新建分类「' + name + '」（未同步）');
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') finish();
+        if (e.key === 'Escape') { finishLocked = true; renderTree(); }
+      });
+      input.addEventListener('blur', finish);
+    }
+
+    // 行内重命名分类
+    function renameCategory(catId) {
+      const node = treeEl.querySelector('[data-id="' + catId + '"]');
+      const cat = categories.find(c => c.id === catId);
+      if (!node || !cat) return;
+      const li = node.closest('li');
+      const input = document.createElement('input');
+      input.className = 'rename-input';
+      input.value = cat.name;
+      input.maxLength = 20;
+      li.insertBefore(input, node.nextSibling);
+      input.focus();
+      input.select();
+      let locked = false;
+      const done = (save) => {
+        if (locked) return;
+        locked = true;
+        const v = input.value.trim();
+        if (save && v && v !== cat.name) {
+          cat.name = v;
+          commit();
+          showHint('已重命名（未同步）');
+          return;
+        }
+        renderTree();
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') done(true);
+        if (e.key === 'Escape') done(false);
+      });
+      input.addEventListener('blur', () => done(true));
+    }
+
+    function delCategory(id) {
+      const cat = categories.find(c => c.id === id);
+      if (!cat) return;
+      if (cat.system) { showHint('系统分类不可删除', true); return; }
+      const parent = cat.parentId;
+      for (const c of categories) if (c.parentId === id) c.parentId = parent;
+      for (const l of links) if (l.categoryId === id) l.categoryId = parent;
+      categories = categories.filter(c => c.id !== id);
+      if (selectedId === id) selectedId = 'all';
+      commit();
+      showHint('已删除分类「' + cat.name + '」（未同步）');
+    }
+
+    $('add-cat-btn').addEventListener('click', () => startNewCat(''));
+
+    // ================= 分类下拉（添加到哪个分类） =================
+    function renderSelect() {
+      const catSelect = $('cat-select');
+      if (!catSelect) return;
+      catSelect.innerHTML = '';
+      const opts = [
+        { id: 'none', label: '未分类' },
+        ...categories.slice().sort((a, b) => a.order - b.order).map(c => ({ id: c.id, label: '　'.repeat(depthOf(c.id)) + c.name })),
+      ];
+      for (const o of opts) {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = o.label;
+        catSelect.appendChild(opt);
+      }
+      catSelect.value = (selectedId === 'all' || selectedId === 'top') ? 'none' : selectedId;
+    }
+
+    // ================= 链接列表 =================
+    let lastSelectedId = null; // 检测分类切换：进入新分类时重置子分类开关
+    function visibleLinks() {
+      if (selectedId === 'all') return links.slice().sort((a, b) => a.order - b.order);
+      if (selectedId === 'none') return links.filter(l => !l.categoryId).sort((a, b) => a.order - b.order);
+      if (!showSubLinks) {
+        // 默认：仅显示直接挂载于所选分类的链接
+        return links.filter(l => l.categoryId === selectedId).sort((a, b) => a.order - b.order);
+      }
+      const ids = new Set([selectedId]);
+      const collect = (pid) => {
+        for (const c of categories) if (c.parentId === pid) { ids.add(c.id); collect(c.id); }
+      };
+      collect(selectedId);
+      return links.filter(l => ids.has(l.categoryId)).sort((a, b) => a.order - b.order);
+    }
+
+    // 统计某分类所有子孙分类（不含自身）直接挂载的链接数
+    function countSubLinks(catId) {
+      let n = 0;
+      const collect = (pid) => {
+        for (const c of categories) {
+          if (c.parentId === pid) {
+            n += links.filter(l => l.categoryId === c.id).length;
+            collect(c.id);
+          }
+        }
+      };
+      collect(catId);
+      return n;
+    }
+
+    // 分类信息条：点击含子分类的分类时，显示在右侧列表顶部
+    function makeSubBar(kidsCount, subCount) {
+      const bar = document.createElement('div');
+      bar.className = 'sub-bar';
+      const label = document.createElement('span');
+      label.textContent = '本分类下还有 ' + kidsCount + ' 个子分类，其下共 ' + subCount + ' 个链接';
+      const chk = document.createElement('label');
+      chk.className = 'sub-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = showSubLinks;
+      input.addEventListener('change', (e) => {
+        showSubLinks = e.target.checked; // 不记忆，仅在本次停留该分类时生效
+        renderLinks();
+      });
+      chk.append(input, document.createTextNode('显示子分类的所有链接'));
+      bar.append(label, chk);
+      return bar;
+    }
+
+    function renderLinks() {
+      // 每次进入（切换）一个分类，子分类开关重置为未勾选
+      if (selectedId !== lastSelectedId) {
+        lastSelectedId = selectedId;
+        showSubLinks = false;
+      }
+      linksEl.innerHTML = '';
+      // 当前分类含子分类时，顶部显示信息条 + 内联开关
+      if (selectedId !== 'all' && selectedId !== 'none') {
+        const kids = categories.filter(c => c.parentId === selectedId);
+        if (kids.length) {
+          linksEl.appendChild(makeSubBar(kids.length, countSubLinks(selectedId)));
+        }
+      }
+      if (selectedId === 'top') { renderTop(); return; }
+      if (adding) { renderAddPage(); return; }
+      if (searching) { renderSearchPage(); return; }
+      // TAG 筛选优先于分类视图：选中 TAG 时只看包含所有选中 TAG 的链接（全局）
+      // 未选 TAG 时：右侧顶部提示选择 TAG 查看（选中后消失）
+      if (!selectedTags.size && !adding && !searching && selectedId !== 'top') {
+        const th = document.createElement('div');
+        th.className = 'tag-hint';
+        th.textContent = '💡 选择 TAG 查看链接';
+        linksEl.appendChild(th);
+      }
+      const list = selectedTags.size ? candidateLinks() : visibleLinks();
+      if (!list.length) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = selectedTags.size ? '没有符合当前 TAG 筛选的链接' : '这里还没有链接';
+        linksEl.appendChild(d);
+        return;
+      }
+      // 当前视图可排序范围：直接挂载于所选分类的链接（'all' 视图跨分类不可排）
+      const sortCat = (selectedId === 'all') ? null : (selectedId === 'none' ? '' : selectedId);
+
+      for (const link of list) {
+        const a = document.createElement('a');
+        a.className = 'card';
+        a.href = link.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+
+        const img = document.createElement('img');
+        setFavicon(img, link.href);
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const chk = checkMap && checkMap[link.href];
+        if (chk === false) a.classList.add('unreachable');
+        if (chk === 'skip') a.classList.add('skipped');
+        const t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = (chk === false ? '⚠ ' : '') + (link.title || link.href);
+        const h = document.createElement('div');
+        h.className = 'host';
+        h.textContent = hostOf(link.href);
+        meta.append(t, h);
+
+        // 标签行（展示 + 管理：点击标签删除，＋ 添加）
+        if (admin || (Array.isArray(link.tags) && link.tags.length)) {
+          const tagsRow = document.createElement('div');
+          tagsRow.className = 'card-tags';
+          for (const tag of (link.tags || [])) {
+            const chip = document.createElement('span');
+            chip.className = 'tag-chip';
+            const txt = document.createElement('span');
+            txt.textContent = tag;
+            chip.appendChild(txt);
+            if (admin) {
+              // 点击 chip 本体：不删除也不跳转；hover 显示 × 用于删除
+              chip.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+              const delBtn = document.createElement('button');
+              delBtn.className = 'tag-x';
+              delBtn.innerHTML = ticon('x', 10);
+              delBtn.title = '删除标签';
+              delBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                link.tags = (link.tags || []).filter(x => x !== tag);
+                commit();
+              });
+              chip.appendChild(delBtn);
+            }
+            tagsRow.appendChild(chip);
+          }
+          if (admin) {
+            const addBtn = document.createElement('button');
+            addBtn.className = 'tag-add';
+            addBtn.innerHTML = ticon('plus', 11);
+            addBtn.title = '添加标签';
+            addBtn.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              startAddTag(link, tagsRow);
+            });
+            tagsRow.appendChild(addBtn);
+          }
+          meta.appendChild(tagsRow);
+        }
+
+                // 拖拽（自实现 mouse 事件：卡片间排序/复制、拖到树移动/复制）
+        if (admin) {
+          a.dataset.id = link.id;
+          a.dataset.cat = link.categoryId;
+          a.addEventListener('mousedown', (e) => dragStart(e, 'link', link.id));
+        }
+
+        // 记录点击次数（普通点击打开链接时）
+        a.addEventListener('click', () => recordClick(link.href));
+        // 编辑模式拦截卡片点击（输入框在 <a> 内，点击会触发跳转）
+        a.addEventListener('click', (e) => {
+          if (a.dataset.editing) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+
+        // 编辑按钮（修改标题文字）
+        const edit = document.createElement('button');
+        edit.className = 'edit';
+        edit.innerHTML = ticon('pencil', 15);
+        edit.title = '编辑名称';
+        edit.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          startEditTitle(a, link);
+        });
+
+        // 刷新图标按钮（favicon 缺失时手动重试）
+        const refreshBtn = document.createElement('button');
+        refreshBtn.className = 'edit';
+        refreshBtn.innerHTML = ticon('refresh', 15);
+        refreshBtn.title = '刷新图标';
+        refreshBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          delete favMem[hostOf(link.href)]; // 清记忆：重新从服务器优先获取
+          try { localStorage.setItem(FAV_MEM_KEY, JSON.stringify(favMem)); } catch (err) {}
+          setFavicon(img, link.href);
+          showHint('已重新获取图标');
+        });
+
+        const del = document.createElement('button');
+        del.className = 'del';
+        del.innerHTML = ticon('x', 15);
+        del.title = '删除';
+        del.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          del.disabled = true;
+          deleteLinkLocal(link); // 删除进本地回收站（可恢复）
+          a.classList.add('removing');
+          setTimeout(() => renderLinks(), 180);
+        });
+
+        // 可达性圆点（最右侧，即时显示；chk 复用上方已声明的可达状态）
+        if (chk === false || chk === true || chk === 'skip') {
+          const dot = document.createElement('span');
+          dot.className = 'reach-dot ' + (chk === false ? 'red' : chk === 'skip' ? 'gray' : 'green');
+          dot.title = chk === false ? '不可达' : chk === 'skip' ? '内网跳过' : '可达';
+          a.appendChild(dot);
+        }
+        a.append(img, meta, edit, refreshBtn, del);
+        linksEl.appendChild(a);
+      }
+    }
+
+    // ===== 点击排行：按点击次数排序，分页（每页20） =====
+    let topPage = 0;
+    function renderTop() {
+      linksEl.innerHTML = '';
+      const rows = links
+        .map(l => ({ l, n: clickCount(l.href) }))
+        .filter(r => r.n > 0)
+        .sort((a, b) => b.n - a.n || (a.l.title || a.l.href).localeCompare(b.l.title || b.l.href));
+      if (!rows.length) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '还没有点击记录';
+        linksEl.appendChild(d);
+        return;
+      }
+      const perPage = 20;
+      const total = Math.ceil(rows.length / perPage);
+      if (topPage >= total) topPage = total - 1;
+      if (topPage < 0) topPage = 0;
+      const page = rows.slice(topPage * perPage, topPage * perPage + perPage);
+
+      for (const r of page) {
+        const a = document.createElement('a');
+        a.className = 'card';
+        a.href = r.l.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const img = document.createElement('img');
+        setFavicon(img, r.l.href);
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = r.l.title || r.l.href;
+        const h = document.createElement('div');
+        h.className = 'host';
+        h.textContent = hostOf(r.l.href);
+        meta.append(t, h);
+        const badge = document.createElement('span');
+        badge.className = 'top-badge';
+        badge.textContent = r.n + ' 次';
+        a.addEventListener('click', () => recordClick(r.l.href));
+        a.append(img, meta, badge);
+        linksEl.appendChild(a);
+      }
+
+      // 分页控件
+      const pager = document.createElement('div');
+      pager.className = 'pager';
+      const prev = document.createElement('button');
+      prev.textContent = '上一页';
+      prev.disabled = topPage === 0;
+      prev.addEventListener('click', () => { if (topPage > 0) { topPage--; renderTop(); } });
+      const info = document.createElement('span');
+      info.textContent = (topPage + 1) + ' / ' + total;
+      const next = document.createElement('button');
+      next.textContent = '下一页';
+      next.disabled = topPage >= total - 1;
+      next.addEventListener('click', () => { if (topPage < total - 1) { topPage++; renderTop(); } });
+      pager.append(prev, info, next);
+      linksEl.appendChild(pager);
+    }
+
+    // ===== 搜索：匹配 URL / 标题 / TAG / 分类 =====
+    function searchLinks(q) {
+      q = q.toLowerCase();
+      return links.filter(l => {
+        if ((l.title || '').toLowerCase().includes(q)) return true;
+        if (l.href.toLowerCase().includes(q)) return true;
+        if ((l.tags || []).some(t => t.toLowerCase().includes(q))) return true;
+        if (catPathOf(l.categoryId).join('/').toLowerCase().includes(q)) return true;
+        return false;
+      });
+    }
+
+    function renderSearchPage() {
+      linksEl.innerHTML = '';
+      const bar = document.createElement('div');
+      bar.className = 'search-bar';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = '搜索 URL / 标题 / TAG / 分类…';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.value = searchQuery;
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.innerHTML = ticon('x', 14);
+      clear.title = '关闭搜索';
+      clear.className = 'search-clear';
+      bar.append(input, clear);
+      linksEl.appendChild(bar);
+      input.focus();
+      input.select();
+
+      const results = document.createElement('div');
+      results.className = 'search-results';
+      linksEl.appendChild(results);
+
+      const run = () => {
+        searchQuery = input.value;
+        results.innerHTML = '';
+        const q = searchQuery.trim();
+        if (!q) {
+          results.innerHTML = '<div class="empty">输入关键词开始搜索</div>';
+          return;
+        }
+        const found = searchLinks(q);
+        if (!found.length) {
+          results.innerHTML = '<div class="empty">没有匹配的链接</div>';
+          return;
+        }
+        const head = document.createElement('div');
+        head.className = 'mtitle';
+        head.textContent = '匹配 ' + found.length + ' 条（滚动查看）：';
+        results.appendChild(head);
+        for (const l of found) {
+          const a = document.createElement('a');
+          a.className = 'card';
+          a.href = l.href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.dataset.id = l.id;
+          a.dataset.cat = l.categoryId || '';
+          const img = document.createElement('img');
+          setFavicon(img, l.href);
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const t = document.createElement('div');
+          t.className = 'title';
+          t.textContent = l.title || l.href;
+          const h = document.createElement('div');
+          h.className = 'host';
+          h.textContent = hostOf(l.href) + ' · ' + catName(l.categoryId);
+          meta.append(t, h);
+          // 标签：展示 + ＋ 添加 / × 删除（与列表卡片一致）
+          if (admin || (Array.isArray(l.tags) && l.tags.length)) {
+            const tagsRow = document.createElement('div');
+            tagsRow.className = 'card-tags';
+            for (const tag of (l.tags || [])) {
+              const chip = document.createElement('span');
+              chip.className = 'tag-chip';
+              const txt = document.createElement('span');
+              txt.textContent = tag;
+              chip.appendChild(txt);
+              if (admin) {
+                chip.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+                const x = document.createElement('button');
+                x.className = 'tag-x';
+                x.innerHTML = ticon('x', 10);
+                x.addEventListener('click', (e) => {
+                  e.preventDefault(); e.stopPropagation();
+                  l.tags = (l.tags || []).filter(v => v !== tag);
+                  commit();
+                  run();
+                });
+                chip.appendChild(x);
+              }
+              tagsRow.appendChild(chip);
+            }
+            if (admin) {
+              const addBtn = document.createElement('button');
+              addBtn.className = 'tag-add';
+              addBtn.innerHTML = ticon('plus', 11);
+              addBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startAddTag(l, tagsRow); });
+              tagsRow.appendChild(addBtn);
+            }
+            meta.appendChild(tagsRow);
+          }
+          // 可拖到分类/未分类（与列表卡片一致）
+          if (admin) a.addEventListener('mousedown', (e) => dragStart(e, 'link', l.id));
+          a.addEventListener('click', () => recordClick(l.href));
+          // 编辑模式拦截（输入框在 <a> 内点击不跳转）
+          a.addEventListener('click', (e) => { if (a.dataset.editing) { e.preventDefault(); e.stopPropagation(); } }, true);
+          if (admin) {
+            const edit = document.createElement('button');
+            edit.className = 'edit';
+            edit.innerHTML = ticon('pencil', 15);
+            edit.title = '编辑（标题/URL）';
+            edit.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startEditTitle(a, l); });
+            a.append(img, meta, edit);
+          } else {
+            a.append(img, meta);
+          }
+          results.appendChild(a);
+        }
+      };
+      input.addEventListener('input', run);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancelSearch(); });
+      clear.addEventListener('click', cancelSearch); // × = 关闭搜索
+      run();
+    }
+
+    function cancelSearch() {
+      searching = false;
+      searchQuery = '';
+      renderLinks();
+    }
+
+    // 行内编辑链接标题：回车保存，Esc 取消（防重入：blur 与 Enter 只生效一次）
+    function startEditTitle(card, link) {
+      card.dataset.editing = '1'; // 编辑期间拦截 <a> 跳转
+      const meta = card.querySelector('.meta');
+      const origT = meta.querySelector('.title');
+      const origH = meta.querySelector('.host');
+      const titleInput = document.createElement('input');
+      titleInput.className = 'title-input';
+      titleInput.value = link.title || '';
+      titleInput.maxLength = 120;
+      const urlInput = document.createElement('input');
+      urlInput.className = 'title-input';
+      urlInput.value = link.href || '';
+      urlInput.spellcheck = false;
+      meta.replaceChild(titleInput, origT);
+      if (origH) {
+        urlInput.style.marginTop = '4px';
+        meta.replaceChild(urlInput, origH);
+      } else {
+        meta.appendChild(urlInput);
+      }
+      titleInput.focus();
+      titleInput.select();
+      let locked = false;
+      const done = (save) => {
+        if (locked) return;
+        locked = true;
+        delete card.dataset.editing;
+        if (save) {
+          const newTitle = titleInput.value.trim();
+          let newHref = urlInput.value.trim();
+          if (newHref) {
+            let s = newHref;
+            if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = 'https://' + s;
+            try {
+              const u = new URL(s);
+              if (u.protocol !== 'http:' && u.protocol !== 'https:') throw 0;
+              newHref = u.href;
+            } catch (e) { showHint('链接地址格式不对', true); renderLinks(); return; }
+          }
+          let changed = false;
+          if (newTitle && newTitle !== link.title) { link.title = newTitle; changed = true; }
+          if (newHref && newHref !== link.href) { link.href = newHref; changed = true; }
+          if (changed) {
+            commit(); // 本地改标题/URL（同步时覆盖服务器）
+            showHint('已修改（未同步）');
+            return;
+          }
+        }
+        renderLinks();
+        renderTree();
+      };
+      const onKey = (e) => {
+        if (e.key === 'Enter') done(true);
+        if (e.key === 'Escape') done(false);
+      };
+      titleInput.addEventListener('keydown', onKey);
+      urlInput.addEventListener('keydown', onKey);
+      // blur 时若焦点切到另一个输入框则继续编辑，否则保存
+      titleInput.addEventListener('blur', (e) => { if (e.relatedTarget === urlInput) return; done(true); });
+      urlInput.addEventListener('blur', (e) => { if (e.relatedTarget === titleInput) return; done(true); });
+    }
+
+    // 行内添加标签：回车/失焦确认
+    function startAddTag(link, tagsRow) {
+      const card = tagsRow.closest('.card');
+      if (card) card.dataset.editing = '1'; // 编辑拦截：输入框在 <a> 内，点击不跳转
+      const input = document.createElement('input');
+      input.className = 'tag-input';
+      input.placeholder = '标签，回车';
+      input.maxLength = 20;
+      tagsRow.appendChild(input);
+      // 点击拦截：输入框在 <a> 内，阻止卡片拖拽启动与链接导航
+      input.addEventListener('mousedown', (e) => e.stopPropagation());
+      input.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+      input.focus();
+      let locked = false;
+      const done = () => {
+        if (locked) return;
+        locked = true;
+        if (card) delete card.dataset.editing;
+        const v = input.value.trim();
+        // 标点（空格 / 斜杠 逗号 顿号 句号 分号 点 竖线 连字符等）作为分隔符，一次输入拆成多个 TAG
+        const parts = v.split(/[\s/\\。，,、;；.·|\-_]+/).map(s => s.trim()).filter(Boolean);
+        if (parts.length) {
+          if (!Array.isArray(link.tags)) link.tags = [];
+          for (const p of parts) {
+            if (!link.tags.includes(p)) link.tags.push(p);
+          }
+          commit();
+        } else {
+          renderLinks();
+        }
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') done();
+        if (e.key === 'Escape') renderLinks();
+      });
+      input.addEventListener('blur', done);
+    }
+
+    // —— 首页方块视图（「首页展示」分类及其子分类，子类缩进+分隔） ——
+    // container 默认 #links（编辑页），公开展示页传 #home-links；withAdmin 控制删除按钮。
+    // 首页热门区：点击最多的链接，每行5个，hotRows 行；标题右侧 +/- 调节行数
+    function renderHotSection(wrap, withAdmin) {
+      const hot = links
+        .map(l => ({ l, n: clickCount(l.href) }))
+        .filter(r => r.n > 0)
+        .sort((a, b) => b.n - a.n || (a.l.title || a.l.href).localeCompare(b.l.title || b.l.href))
+        .slice(0, hotRows * 5);
+      if (!hot.length) return;
+      const sec = document.createElement('div');
+      sec.className = 'hg-group hot-sec';
+      const head = document.createElement('div');
+      head.className = 'hot-head';
+      const lbl = document.createElement('span');
+      lbl.className = 'hot-lbl';
+      lbl.innerHTML = ticon('flame', 14) + ' <span>点击最多</span>';
+      const ctl = document.createElement('span');
+      ctl.className = 'hot-ctl';
+      const minus = document.createElement('button');
+      minus.type = 'button';
+      minus.innerHTML = ticon('minus', 14);
+      minus.title = '减少一行';
+      minus.disabled = hotRows <= 1;
+      minus.addEventListener('click', () => {
+        if (hotRows > 1) { hotRows--; localStorage.setItem('piboy-links-hot-rows', String(hotRows)); renderHomeGrid(wrap, withAdmin); }
+      });
+      const plus = document.createElement('button');
+      plus.type = 'button';
+      plus.innerHTML = ticon('plus', 14);
+      plus.title = '增加一行';
+      plus.disabled = hotRows >= 6;
+      plus.addEventListener('click', () => {
+        if (hotRows < 6) { hotRows++; localStorage.setItem('piboy-links-hot-rows', String(hotRows)); renderHomeGrid(wrap, withAdmin); }
+      });
+      ctl.append(minus, plus);
+      head.append(lbl, ctl);
+      sec.appendChild(head);
+      const grid = document.createElement('div');
+      grid.className = 'hg-grid';
+      for (const { l } of hot) grid.appendChild(makeSquare(l, withAdmin));
+      sec.appendChild(grid);
+      wrap.appendChild(sec);
+    }
+
+    // 首页最近访问：按最近点击时间排序，固定两行 × 5 个（10 个），复用热门区样式
+    function renderRecentSection(wrap, withAdmin) {
+      const recent = links
+        .map(l => ({ l, t: recentClicks[l.href] || 0 }))
+        .filter(r => r.t > 0)
+        .sort((a, b) => b.t - a.t || (a.l.title || a.l.href).localeCompare(b.l.title || b.l.href))
+        .slice(0, 10);
+      if (!recent.length) return;
+      const sec = document.createElement('div');
+      sec.className = 'hg-group hot-sec';
+      const head = document.createElement('div');
+      head.className = 'hot-head';
+      const lbl = document.createElement('span');
+      lbl.className = 'hot-lbl';
+      lbl.innerHTML = ticon('clock', 14) + ' <span>最近访问</span>';
+      head.appendChild(lbl);
+      sec.appendChild(head);
+      const grid = document.createElement('div');
+      grid.className = 'hg-grid';
+      for (const { l } of recent) grid.appendChild(makeSquare(l, withAdmin));
+      sec.appendChild(grid);
+      wrap.appendChild(sec);
+    }
+
+    function renderHomeGrid(container, withAdmin = admin) {
+      container = container || linksEl;
+      container.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.id = 'homegrid';
+      renderHotSection(wrap, withAdmin); // 顶部：点击最多
+      renderRecentSection(wrap, withAdmin); // 次位：最近访问
+      const direct = links.filter(l => l.categoryId === selectedId);
+      if (direct.length) {
+        const g = document.createElement('div');
+        g.className = 'hg-grid';
+        for (const l of direct) g.appendChild(makeSquare(l, withAdmin));
+        wrap.appendChild(g);
+      }
+      buildHomeGroups(selectedId, 0, wrap, withAdmin);
+      if (!wrap.children.length) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '首页展示还没有链接，请到「管理编辑」中添加';
+        wrap.appendChild(d);
+      }
+      container.appendChild(wrap);
+    }
+
+    function makeSquare(link, withAdmin) {
+      const a = document.createElement('a');
+      a.className = 'hg-square';
+      a.href = link.href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.addEventListener('click', () => recordClick(link.href));
+      const img = document.createElement('img');
+      setFavicon(img, link.href);
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = link.title || link.href;
+      a.append(img, t);
+      if (withAdmin) {
+        const del = document.createElement('button');
+        del.className = 'del';
+        del.innerHTML = ticon('x', 15);
+        del.title = '删除';
+        del.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          deleteLinkLocal(link); // 删除进本地回收站（可恢复）
+          commit();
+        });
+        a.appendChild(del);
+      }
+      return a;
+    }
+
+    // 子分类分组：分隔标题 + 缩进，递归（最深 4 层）
+    // 中间层分类可能为空但子孙有链接 → 空分类自身不显示标题，但继续下钻
+    function subTreeHasLinks(catId) {
+      if (links.some(l => l.categoryId === catId)) return true;
+      for (const c of categories) {
+        if (c.parentId === catId && subTreeHasLinks(c.id)) return true;
+      }
+      return false;
+    }
+
+    function buildHomeGroups(catId, depth, wrap, withAdmin = admin) {
+      const kids = categories.filter(c => c.parentId === catId);
+      for (const k of kids) {
+        if (!subTreeHasLinks(k.id)) continue; // 整棵子树无链接才跳过
+        const klinks = links.filter(l => l.categoryId === k.id);
+        if (klinks.length) {
+          const g = document.createElement('div');
+          g.className = 'hg-group'; // 分类链接与热门区齐平（不缩进）
+          const h = document.createElement('h3');
+          h.innerHTML = ticon('folder', 14) + ' ' + escHtml(k.name);
+          const grid = document.createElement('div');
+          grid.className = 'hg-grid';
+          for (const l of klinks) grid.appendChild(makeSquare(l, withAdmin));
+          g.append(h, grid);
+          wrap.appendChild(g);
+        }
+        buildHomeGroups(k.id, depth + 1, wrap, withAdmin);
+      }
+    }
+
+    // 链接拖拽排序：把 fromId 插到 toId 前（本地重排 order，同步时覆盖服务器）
+    function reorderLinksWithin(fromId, toId) {
+      if (fromId === toId) return;
+      const catId = selectedId === 'none' ? '' : selectedId;
+      const ids = links.filter(l => l.categoryId === catId).sort((a, b) => a.order - b.order).map(l => l.id);
+      const fi = ids.indexOf(fromId);
+      if (fi < 0) return;
+      ids.splice(fi, 1);
+      const ti = ids.indexOf(toId);
+      ids.splice(ti < 0 ? ids.length : ti, 0, fromId);
+      ids.forEach((id, i) => {
+        const l = links.find(x => x.id === id);
+        if (l) l.order = i;
+      });
+      commit();
+      showHint('已调整顺序（未同步）');
+    }
+
+    // 分类拖拽排序：把 fromId 插到 toId 前（同级，本地重排）
+    function reorderCatsWithin(fromId, toId) {
+      if (fromId === toId) return;
+      const fromCat = categories.find(c => c.id === fromId);
+      const toCat = categories.find(c => c.id === toId);
+      if (!fromCat || !toCat || fromCat.parentId !== toCat.parentId) return;
+      const parentId = fromCat.parentId;
+      const ids = categories.filter(c => c.parentId === parentId).sort((a, b) => a.order - b.order).map(c => c.id);
+      const fi = ids.indexOf(fromId);
+      if (fi < 0) return;
+      ids.splice(fi, 1);
+      const ti = ids.indexOf(toId);
+      ids.splice(ti < 0 ? ids.length : ti, 0, fromId);
+      ids.forEach((id, i) => {
+        const c = categories.find(x => x.id === id);
+        if (c) c.order = i;
+      });
+      commit();
+      showHint('已调整顺序（未同步）');
+    }
+
+    // 链接跨分类移动（本地改归属）
+    function moveLinkTo(linkId, toCatId) {
+      const l = links.find(x => x.id === linkId);
+      if (!l) return;
+      l.categoryId = toCatId || '';
+      l.order = maxLinkOrder(l.categoryId) + 1;
+      commit();
+      showHint('已移动到「' + catName(l.categoryId) + '」（未同步）');
+    }
+
+    // 复制链接（Ctrl+拖动）：本地复制出副本（允许重复）
+    function cloneLinkTo(linkId, toCatId) {
+      const src = links.find(x => x.id === linkId);
+      if (!src) return;
+      const catId = toCatId || '';
+      const nl = {
+        id: newId('l'), href: src.href, title: src.title, categoryId: catId,
+        order: maxLinkOrder(catId) + 1, addedAt: Date.now(),
+        tags: Array.isArray(src.tags) ? src.tags.slice() : [],
+      };
+      links.push(nl);
+      commit();
+      showHint('已复制到「' + catName(catId) + '」（未同步）');
+    }
+
+    // 复制分类（Ctrl+拖动）：同父复制成同级，跨父复制成目标子分类
+    function cloneCatTo(fromId, toCatId) {
+      const fromCat = categories.find(c => c.id === fromId);
+      const toCat = categories.find(c => c.id === toCatId);
+      if (!fromCat || !toCat) return;
+      const parentId = fromCat.parentId === toCat.parentId ? fromCat.parentId : toCat.id;
+      if (parentId && depthOf(parentId) >= 6) { showHint('分类最多 6 层', true); return; }
+      let name = fromCat.name.slice(0, 16) + '（副本）';
+      const nc = {
+        id: newId('c'), name, parentId,
+        order: maxCatOrder(parentId) + 1, system: false,
+      };
+      categories.push(nc);
+      commit();
+      showHint('已复制分类：' + name + '（未同步）');
+    }
+
+    // 分类同级插入：把 fromId 移到 toCatId 前（跨父提升为兄弟时也用它）
+    function moveCatBefore(fromId, toCatId) {
+      const fromCat = categories.find(c => c.id === fromId);
+      const toCat = categories.find(c => c.id === toCatId);
+      if (!fromCat || !toCat) return;
+      if (fromCat.parentId === toCat.parentId) { reorderCatsWithin(fromId, toCatId); return; }
+      const newParent = toCat.parentId;
+      // 不能把分类移到自己的子分类旁边（newParent 若是 from 自身/其后代则拒绝）
+      if (isDescendantOrSelf(newParent || '', fromId)) { showHint('不能移动到自身或其子分类下', true); return; }
+      if (newParent && depthOf(newParent) >= 6) { showHint('分类最多 6 层', true); return; }
+      fromCat.parentId = newParent;
+      // 在新组中把 from 插到 to 前（重排 order）
+      const ids = categories.filter(c => c.parentId === newParent).sort((a, b) => a.order - b.order).map(c => c.id);
+      const fi = ids.indexOf(fromId);
+      if (fi >= 0) ids.splice(fi, 1);
+      const ti = ids.indexOf(toCatId);
+      ids.splice(ti < 0 ? ids.length : ti, 0, fromId);
+      ids.forEach((id, i) => { const c = categories.find(x => x.id === id); if (c) c.order = i; });
+      commit();
+      showHint('已移到「' + catName(newParent) + '」（未同步）');
+    }
+
+    // 分类同级后插：把 fromId 移到 toCatId 之后（同级，跨父则移入目标所在层）
+    function moveCatAfter(fromId, toCatId) {
+      const fromCat = categories.find(c => c.id === fromId);
+      const toCat = categories.find(c => c.id === toCatId);
+      if (!fromCat || !toCat) return;
+      if (fromCat.parentId === toCat.parentId) {
+        const ids = categories.filter(c => c.parentId === toCat.parentId).sort((a, b) => a.order - b.order).map(c => c.id);
+        const fi = ids.indexOf(fromId); if (fi >= 0) ids.splice(fi, 1);
+        const ti = ids.indexOf(toCatId); ids.splice(ti < 0 ? ids.length : ti + 1, 0, fromId);
+        ids.forEach((id, i) => { const c = categories.find(x => x.id === id); if (c) c.order = i; });
+        commit();
+        showHint('已调整顺序（未同步）');
+        return;
+      }
+      const newParent = toCat.parentId;
+      if (isDescendantOrSelf(newParent || '', fromId)) { showHint('不能移动到自身或其子分类下', true); return; }
+      if (newParent && depthOf(newParent) >= 6) { showHint('分类最多 6 层', true); return; }
+      fromCat.parentId = newParent;
+      const ids = categories.filter(c => c.parentId === newParent).sort((a, b) => a.order - b.order).map(c => c.id);
+      const fi = ids.indexOf(fromId); if (fi >= 0) ids.splice(fi, 1);
+      const ti = ids.indexOf(toCatId); ids.splice(ti < 0 ? ids.length : ti + 1, 0, fromId);
+      ids.forEach((id, i) => { const c = categories.find(x => x.id === id); if (c) c.order = i; });
+      commit();
+      showHint('已移到「' + catName(newParent) + '」（未同步）');
+    }
+
+    // 分类跨级移动：把 fromId 移到 toCatId 下（成为其子分类，本地）
+    function moveCatTo(fromId, toCatId) {
+      const cat = categories.find(c => c.id === fromId);
+      if (!cat) return;
+      if (cat.parentId === toCatId) { showHint('已在该分类下，无需移动', true); return; }
+      if (toCatId && isDescendantOrSelf(toCatId, fromId)) { showHint('不能移动到自身或其子分类下', true); return; }
+      if (toCatId && depthOf(toCatId) >= 6) { showHint('分类最多 6 层', true); return; }
+      cat.parentId = toCatId || '';
+      cat.order = maxCatOrder(cat.parentId) + 1;
+      collapsed.delete(toCatId || ''); // 展开目标，让移动结果可见
+      commit();
+      showHint('已移动到「' + catName(cat.parentId) + '」（未同步）');
+    }
+
+    // ================= 添加链接 =================
+    // ===== 添加链接：点菜单进入添加模式，右侧只显示添加入口 =====
+    // 解析剪贴板文本：识别 标题\nURL / 纯URL / 非链接
+    function parseClipboard(text) {
+      let title = '', url = '';
+      const m = text.match(/https?:\/\/\S+/i);
+      if (m) url = m[0].trim();
+      const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      if (url && lines.length >= 2 && lines[lines.length - 1].includes(url)) {
+        title = lines[0];
+      }
+      return { title, url };
+    }
+
+    function renderAddPage() {
+      linksEl.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'card add-card';
+      const titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.placeholder = '标题（可留空）';
+      titleInput.autocomplete = 'off';
+      titleInput.spellcheck = false;
+      const urlInput = document.createElement('input');
+      urlInput.type = 'text';
+      urlInput.placeholder = '粘贴链接 / 拖页签图标，回车确认';
+      urlInput.autocomplete = 'off';
+      urlInput.spellcheck = false;
+      const tip = document.createElement('div');
+      tip.className = 'add-tip';
+      tip.textContent = 'Enter 确认 · Esc 取消 · 拖页签图标可带出标题，重新拖一遍可更新';
+      card.append(titleInput, urlInput, tip);
+      linksEl.appendChild(card);
+      urlInput.focus();
+
+      // 聚焦 URL 框时从剪贴板读取：判断格式（标题\nURL / 纯URL / 非链接）
+      urlInput.addEventListener('focus', async () => {
+        if (urlInput._pasted || urlInput.value.trim()) return;
+        try {
+          const t = await navigator.clipboard.readText();
+          if (!t || !t.trim()) return;
+          const { title, url } = parseClipboard(t);
+          if (url) {
+            if (title) titleInput.value = title;
+            urlInput.value = url;
+            urlInput.select(); // 全选：退格可整个删掉
+            urlInput._pasted = true;
+          } else if (titleInput.value === '') {
+            titleInput.value = t.trim().slice(0, 120); // 非链接文本：当作标题候选
+          }
+        } catch (e) { /* 剪贴板不可读，手动粘贴 */ }
+      });
+      urlInput.addEventListener('click', () => { if (urlInput.value) urlInput.select(); });
+
+      // 从拖拽数据提取 标题 + URL（重新拖一遍会覆盖更新）
+      const extract = (e) => {
+        const html = e.dataTransfer.getData('text/html') || '';
+        const plain = e.dataTransfer.getData('text/plain') || '';
+        const uri = e.dataTransfer.getData('text/uri-list') || '';
+        let title = '', url = '';
+        const am = html.match(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+        if (am) { url = am[1]; title = am[2].replace(/<[^>]+>/g, '').trim(); }
+        if (!url) {
+          const um = (uri || plain).match(/https?:\/\/\S+/i);
+          if (um) url = um[0].trim();
+        }
+        if (!url) { const pm = plain.match(/https?:\/\/\S+/i); if (pm) url = pm[0].trim(); }
+        if (!title && url) {
+          // plain 可能是 "标题\nURL" 两行
+          const lines = plain.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+          if (lines.length >= 2 && lines[1].includes(url)) title = lines[0];
+        }
+        return { title, url };
+      };
+      const fill = (e) => {
+        const { title, url } = extract(e);
+        if (!url) return false;
+        if (title) { titleInput.value = title; titleInput.select(); }
+        urlInput.value = url;
+        urlInput.select();
+        return true;
+      };
+      card.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'link'; });
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (fill(e)) { urlInput.focus(); }
+      });
+
+      const confirm = (e) => {
+        if (e.key === 'Enter') addLink();
+        else if (e.key === 'Escape') cancelAdd();
+      };
+      titleInput.addEventListener('keydown', confirm);
+      urlInput.addEventListener('keydown', confirm);
+    }
+
+    function cancelAdd() {
+      adding = false;
+      recentAdded = [];
+      renderLinks();
+    }
+
+    // 渲染"本次已添加"链接列表（保持可见，可加标签/拖到分类）
+    function renderRecentAdded() {
+      const old = linksEl.querySelector('.add-matches');
+      if (old) old.remove();
+      if (!recentAdded.length) return;
+      const match = links.filter(l => recentAdded.includes(l.id));
+      const box = document.createElement('div');
+      box.className = 'add-matches';
+      const head = document.createElement('div');
+      head.className = 'mtitle';
+      head.textContent = '本次已添加 ' + match.length + ' 条（可加标签 / 拖到左侧分类）：';
+      box.appendChild(head);
+      for (const l of match) {
+        const a = document.createElement('a');
+        a.className = 'card';
+        a.href = l.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.dataset.id = l.id;
+        a.dataset.cat = l.categoryId || '';
+        const img = document.createElement('img');
+        setFavicon(img, l.href);
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = l.title || l.href;
+        const h = document.createElement('div');
+        h.className = 'host';
+        h.textContent = hostOf(l.href);
+        meta.append(t, h);
+        a.addEventListener('click', () => recordClick(l.href));
+        // 可加标签
+        const tagsRow = document.createElement('div');
+        tagsRow.className = 'card-tags';
+        for (const tag of (l.tags || [])) {
+          const chip = document.createElement('span');
+          chip.className = 'tag-chip';
+          chip.textContent = tag;
+          tagsRow.appendChild(chip);
+        }
+        const addBtn = document.createElement('button');
+        addBtn.className = 'tag-add';
+        addBtn.innerHTML = ticon('plus', 11);
+        addBtn.title = '添加标签';
+        addBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startAddTag(l, tagsRow); });
+        tagsRow.appendChild(addBtn);
+        meta.appendChild(tagsRow);
+        // 可拖到分类/未分类
+        if (admin) a.addEventListener('mousedown', (e) => dragStart(e, 'link', l.id));
+        a.append(img, meta);
+        box.appendChild(a);
+      }
+      linksEl.appendChild(box);
+    }
+
+    // 重复链接：把已存在的匹配链接展示在添加框下方
+    function showAddMatches(href) {
+      const old = linksEl.querySelector('.add-matches');
+      if (old) old.remove();
+      const matches = links.filter(l => l.href === href);
+      const box = document.createElement('div');
+      box.className = 'add-matches';
+      const head = document.createElement('div');
+      head.className = 'mtitle';
+      head.textContent = '已存在 ' + matches.length + ' 条相同链接：';
+      box.appendChild(head);
+      for (const l of matches) {
+        const a = document.createElement('a');
+        a.className = 'card';
+        a.href = l.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        const img = document.createElement('img');
+        setFavicon(img, l.href);
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const t = document.createElement('div');
+        t.className = 'title';
+        t.textContent = l.title || l.href;
+        const h = document.createElement('div');
+        h.className = 'host';
+        h.textContent = hostOf(l.href) + (l.categoryId ? ' · ' + catName(l.categoryId) : ' · 未分类');
+        meta.append(t, h);
+        // 标签行：展示 + ＋ 添加 / × 删除（与列表卡片一致）
+        if (admin || (Array.isArray(l.tags) && l.tags.length)) {
+          const tagsRow = document.createElement('div');
+          tagsRow.className = 'card-tags';
+          for (const tag of (l.tags || [])) {
+            const chip = document.createElement('span');
+            chip.className = 'tag-chip';
+            const txt = document.createElement('span');
+            txt.textContent = tag;
+            chip.appendChild(txt);
+            if (admin) {
+              chip.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+              const xb = document.createElement('button');
+              xb.className = 'tag-x';
+              xb.textContent = '×';
+              xb.addEventListener('click', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                l.tags = (l.tags || []).filter(v => v !== tag);
+                commit();
+                showAddMatches(href);
+              });
+              chip.appendChild(xb);
+            }
+            tagsRow.appendChild(chip);
+          }
+          if (admin) {
+            const addBtn = document.createElement('button');
+            addBtn.className = 'tag-add';
+            addBtn.innerHTML = ticon('plus', 11);
+            addBtn.title = '添加标签';
+            addBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); startAddTag(l, tagsRow); });
+            tagsRow.appendChild(addBtn);
+          }
+          meta.appendChild(tagsRow);
+        }
+        // 编辑模式拦截（标签输入框在 <a> 内点击不跳转）
+        a.addEventListener('click', (e) => { if (a.dataset.editing) { e.preventDefault(); e.stopPropagation(); } }, true);
+        a.addEventListener('click', () => recordClick(l.href));
+        a.append(img, meta);
+        box.appendChild(a);
+      }
+      linksEl.appendChild(box);
+    }
+
+    // 添加链接：未分类、无标签，之后可拖入分类/加标签
+    function addLink() {
+      const inputs = document.querySelectorAll('.add-card input');
+      const titleInput = inputs[0], urlInput = inputs[1];
+      const raw = (urlInput ? urlInput.value : '').trim();
+      if (!raw) return;
+      let s = raw;
+      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = 'https://' + s;
+      let href;
+      try {
+        const u = new URL(s);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw 0;
+        href = u.href;
+      } catch (e) { showHint('链接格式不对', true); if (urlInput) urlInput.select(); return; }
+      if (links.some(l => l.href === href)) {
+        showHint('这个链接已存在，已在下方列出', true);
+        showAddMatches(href);
+        if (urlInput) urlInput.select();
+        return;
+      }
+      const nl = {
+        id: newId('l'), href, title: (titleInput ? titleInput.value.trim() : ''), categoryId: '',
+        order: 0, addedAt: Date.now(), tags: [],
+      };
+      // 置顶：未分类组其他链接 order 后移一位
+      for (const l of links) if (!l.categoryId) l.order += 1;
+      links.push(nl);
+      // 添加完即退出添加模式，新链接留在「未分类」顶部，直接可编辑/加标签/拖分类
+      adding = false;
+      recentAdded = [];
+      selectedTags.clear();
+      selectedId = 'none';
+      commit();
+      showHint('已添加（未分类），可点 ✎ 编辑、加标签或拖到分类');
+    }
+
+    // 顶部菜单：进入添加模式
+    $('add-link-btn').addEventListener('click', () => {
+      adding = true;
+      searching = false;
+      renderLinks();
+    });
+    // 添加模式下，任意位置按 Esc 退出添加
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && adding) cancelAdd();
+    });
+    $('search-btn').addEventListener('click', () => {
+      if (searching) { cancelSearch(); return; }
+      selectedTags.clear(); // 点搜索清掉 TAG 选择
+      renderTagCloud();
+      searching = true;
+      adding = false;
+      renderLinks();
+    });
+
+    // ================= 导入对比向导 =================
+    let diffState = null;
+
+    $('import-btn').addEventListener('click', () => $('import-file').click());
+    $('import-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const text = await file.text();
+      const localItems = parseBookmarks(text);
+      if (!localItems.length) { showHint('没有解析到书签，文件格式对吗？', true); return; }
+      diffState = buildDiff(localItems);
+      renderDiff();
+    });
+
+    $('diff-close').addEventListener('click', () => {
+      $('diff-overlay').hidden = true;
+      diffState = null;
+    });
+    $('diff-overlay').addEventListener('click', (e) => { if (e.target === $('diff-overlay')) { $('diff-overlay').hidden = true; diffState = null; } });
+    $('diff-body').addEventListener('change', updateDiffCnt);
+    $('diff-apply').addEventListener('click', applyDiff);
+
+    // ===== Tabler Icons（SVG 内联，stroke=currentColor 随文字颜色）=====
+    const TICONS = {
+      folder: 'M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2',
+      home: 'M5 12l-2 0l9 -9l9 9l-2 0M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7',
+      flame: 'M8.5 14.5a2.5 2.5 0 0 0 2.5 2.5a2.5 2.5 0 0 0 2.5 -2.5c0 -1.5 -1.5 -2.5 -2.5 -3.5c-1 .5 -2.5 2 -2.5 3.5zM12 21c-3.5 0 -6 -2.5 -6 -6c0 -3 2 -5.5 4 -7c0 1.5 1 2.5 2 2.5s2 -.5 2 -2.5c2 1.5 4 4 4 7c0 3.5 -2.5 6 -6 6z',
+      pencil: 'M4 20h4l10.5 -10.5a2.12 2.12 0 0 0 -3 -3l-10.5 10.5zM13.5 6.5l3 3',
+      x: 'M18 6l-12 12M6 6l12 12',
+      refresh: 'M20 11a8 8 0 1 0 -.5 4M20 4v5h-5',
+      plus: 'M12 5v14M5 12h14',
+      minus: 'M5 12h14',
+      clock: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 3',
+      chevronDown: 'M6 9l6 6l6 -6',
+      chevronRight: 'M9 6l6 6l-6 6',
+    };
+    function ticon(name, size) {
+      const s = size || 16;
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + TICONS[name] + '"/></svg>';
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // 解析书签文件：自动识别 Netscape HTML（浏览器导出）与 Chrome Bookmarks JSON 两种格式
+    function parseBookmarks(text) {
+      const trimmed = String(text).trim();
+      if (trimmed.startsWith('{')) {
+        return parseChromeJSON(trimmed);
+      }
+      return parseBookmarksHTML(text);
+    }
+
+    // Netscape Bookmark File Format（浏览器导出的 HTML 收藏夹）
+    function parseBookmarksHTML(html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const rootDL = doc.querySelector('dl');
+      if (!rootDL) return [];
+      const items = [];
+      const walk = (dl, path) => {
+        for (const dt of dl.children) {
+          if (dt.tagName !== 'DT') continue;
+          const a = dt.querySelector(':scope > a');
+          const h3 = dt.querySelector(':scope > h3');
+          const childDL = dt.querySelector(':scope > dl');
+          if (a) {
+            const href = a.getAttribute('href') || '';
+            if (/^https?:\/\//i.test(href)) {
+              items.push({ title: (a.textContent || '').trim(), href, path: path.slice() });
+            }
+          }
+          if (h3 && childDL) {
+            const name = (h3.textContent || '').trim();
+            if (name) walk(childDL, path.concat(name).slice(0, 6)); // 最多 6 层
+          }
+        }
+      };
+      walk(rootDL, []);
+      return items;
+    }
+
+    // Chrome Bookmarks JSON（~/.config/google-chrome/Default/Bookmarks）
+    // 结构：roots.{bookmark_bar,other,synced}，节点 {name, type: url|folder, url?, children?}
+    function parseChromeJSON(text) {
+      let data;
+      try { data = JSON.parse(text); } catch (e) { return []; }
+      if (!data || !data.roots) return [];
+      const items = [];
+      const walk = (node, path) => {
+        if (!node || typeof node !== 'object') return;
+        const name = (node.name || '').trim();
+        if (node.type === 'url') {
+          const href = node.url || '';
+          if (/^https?:\/\//i.test(href)) {
+            items.push({ title: name || href, href, path: path.slice() });
+          }
+          return;
+        }
+        const kids = node.children || [];
+        if (!kids.length) return; // 空文件夹不建
+        const newPath = name ? path.concat(name).slice(0, 6) : path;
+        for (const k of kids) walk(k, newPath);
+      };
+      for (const key of ['bookmark_bar', 'other', 'synced']) {
+        if (data.roots[key]) walk(data.roots[key], []);
+      }
+      return items;
+    }
+
+    // 分类 id → 名称路径数组
+    function catPathMap() {
+      const pathOf = {};
+      const get = (id) => {
+        if (pathOf[id] !== undefined) return pathOf[id];
+        const c = categories.find(x => x.id === id);
+        if (!c) return (pathOf[id] = []);
+        pathOf[id] = get(c.parentId).concat(c.name);
+        return pathOf[id];
+      };
+      for (const c of categories) get(c.id);
+      return pathOf;
+    }
+
+    // 本地书签 vs 服务器：分类与链接全量对比
+    function buildDiff(localItems) {
+      const pathOf = catPathMap();
+      const serverCatSet = new Set(categories.map(c => pathOf[c.id].join('/')));
+
+      // 本地分类集合（含所有父级前缀）
+      const localCatSet = new Set();
+      for (const it of localItems) {
+        let p = '';
+        for (const n of it.path) { p = p ? p + '/' + n : n; localCatSet.add(p); }
+      }
+
+      const browserOnlyCats = [...localCatSet].filter(p => !serverCatSet.has(p)).map(p => p.split('/'));
+      const serverOnlyCats = categories
+        .filter(c => !localCatSet.has(pathOf[c.id].join('/')))
+        .map(c => ({ id: c.id, path: pathOf[c.id] }));
+
+      const localHrefs = new Set(localItems.map(i => i.href));
+      const srvByHref = new Map(links.map(l => [l.href, l]));
+
+      const browserOnlyLinks = [];
+      const titleDiff = [];
+      let sameLinks = 0;
+      for (const it of localItems) {
+        const srv = srvByHref.get(it.href);
+        if (!srv) { browserOnlyLinks.push(it); continue; }
+        if (srv.title !== it.title) {
+          titleDiff.push({ id: srv.id, href: it.href, serverTitle: srv.title, browserTitle: it.title, path: it.path });
+        } else {
+          sameLinks++;
+        }
+      }
+      const serverOnlyLinks = links.filter(l => !localHrefs.has(l.href));
+      return { localItems, browserOnlyCats, serverOnlyCats, browserOnlyLinks, serverOnlyLinks, titleDiff, sameLinks };
+    }
+
+    function renderDiff() {
+      const d = diffState;
+      if (!d) return;
+      $('diff-overlay').hidden = false;
+      $('diff-summary').textContent =
+        '本地书签 ' + d.localItems.length + ' 条 vs 服务器 ' + links.length + ' 条；两边相同 ' + d.sameLinks + ' 条';
+
+      const body = $('diff-body');
+      body.innerHTML = '';
+
+      const isEmpty = !d.browserOnlyCats.length && !d.serverOnlyCats.length &&
+        !d.browserOnlyLinks.length && !d.serverOnlyLinks.length && !d.titleDiff.length;
+      if (isEmpty) {
+        body.innerHTML = '<div id="diff-empty">两边完全一致，没有差异 🎉</div>';
+        $('diff-apply').disabled = true;
+        updateDiffCnt();
+        return;
+      }
+      $('diff-apply').disabled = false;
+
+      // —— 分类差异 ——
+      if (d.browserOnlyCats.length || d.serverOnlyCats.length) {
+        const sec = document.createElement('div');
+        sec.className = 'diff-sec';
+        const h4 = document.createElement('h4');
+        h4.innerHTML = '分类差异 <span class="badge">浏览器独有 ' + d.browserOnlyCats.length +
+          ' · 服务器独有 ' + d.serverOnlyCats.length + '</span>';
+        sec.appendChild(h4);
+        for (const p of d.browserOnlyCats) {
+          const row = document.createElement('div');
+          row.className = 'diff-row';
+          row.innerHTML = '<input type="checkbox" checked data-kind="cat" data-path="' + escHtml(p.join('/')) + '">' +
+            '<span class="tag browser">浏览器</span><span class="nm">' + ticon('folder', 13) + ' ' + escHtml(p.join(' / ')) + '</span><span class="sub">可导入</span>';
+          sec.appendChild(row);
+        }
+        for (const c of d.serverOnlyCats) {
+          const row = document.createElement('div');
+          row.className = 'diff-row';
+          row.innerHTML = '<span class="tag server">服务器</span><span class="nm">' + ticon('folder', 13) + ' ' + escHtml(c.path.join(' / ')) + '</span><span class="sub">保留</span>';
+          sec.appendChild(row);
+        }
+        body.appendChild(sec);
+      }
+
+      // —— 链接差异：浏览器独有（可导入） ——
+      if (d.browserOnlyLinks.length) {
+        const sec = document.createElement('div');
+        sec.className = 'diff-sec';
+        const h4 = document.createElement('h4');
+        h4.innerHTML = '链接差异 <span class="badge">浏览器独有 ' + d.browserOnlyLinks.length + '</span>';
+        sec.appendChild(h4);
+        d.browserOnlyLinks.forEach((it, i) => {
+          const row = document.createElement('div');
+          row.className = 'diff-row';
+          row.innerHTML = '<input type="checkbox" checked data-kind="link" data-i="' + i + '">' +
+            '<span class="tag browser">浏览器</span><span class="nm">🔗 ' + escHtml(it.title || hostOf(it.href)) +
+            '</span><span class="sub">' + escHtml(hostOf(it.href)) + (it.path.length ? ' · ' + escHtml(it.path.join(' / ')) : ' · 未分类') + '</span>';
+          sec.appendChild(row);
+        });
+        body.appendChild(sec);
+      }
+
+      // —— 链接差异：服务器独有（保留） ——
+      if (d.serverOnlyLinks.length) {
+        const sec = document.createElement('div');
+        sec.className = 'diff-sec';
+        const h4 = document.createElement('h4');
+        h4.innerHTML = '链接差异 <span class="badge">服务器独有 ' + d.serverOnlyLinks.length + '</span>';
+        sec.appendChild(h4);
+        for (const l of d.serverOnlyLinks) {
+          const row = document.createElement('div');
+          row.className = 'diff-row';
+          row.innerHTML = '<span class="tag server">服务器</span><span class="nm">🔗 ' + escHtml(l.title || hostOf(l.href)) +
+            '</span><span class="sub">' + escHtml(hostOf(l.href)) + ' · 保留</span>';
+          sec.appendChild(row);
+        }
+        body.appendChild(sec);
+      }
+
+      // —— 名称不同（可选服务器或浏览器的标题） ——
+      if (d.titleDiff.length) {
+        const sec = document.createElement('div');
+        sec.className = 'diff-sec';
+        const h4 = document.createElement('h4');
+        h4.innerHTML = '名称不同 <span class="badge">' + d.titleDiff.length + '</span>';
+        sec.appendChild(h4);
+        d.titleDiff.forEach((t, i) => {
+          const row = document.createElement('div');
+          row.className = 'diff-row';
+          row.innerHTML = '<span class="tag diff">名称</span>' +
+            '<div class="titles">' +
+            '<div class="t1">服务器：「' + escHtml(t.serverTitle) + '」</div>' +
+            '<div class="t2">浏览器：「' + escHtml(t.browserTitle) + '」</div>' +
+            '</div>' +
+            '<label class="opt"><input type="radio" name="td' + i + '" value="server" data-kind="title" data-i="' + i + '" checked>保留服务器</label>' +
+            '<label class="opt"><input type="radio" name="td' + i + '" value="browser" data-kind="title" data-i="' + i + '">用浏览器</label>';
+          sec.appendChild(row);
+        });
+        body.appendChild(sec);
+      }
+
+      updateDiffCnt();
+    }
+
+    function updateDiffCnt() {
+      const nCat = document.querySelectorAll('#diff-body input[data-kind="cat"]:checked').length;
+      const nLink = document.querySelectorAll('#diff-body input[data-kind="link"]:checked').length;
+      const nTitle = document.querySelectorAll('#diff-body input[data-kind="title"][value="browser"]:checked').length;
+      $('diff-cnt').textContent =
+        '将导入分类 ' + nCat + ' 个、链接 ' + nLink + ' 条、更新标题 ' + nTitle + ' 个';
+    }
+
+    // 应用所选差异
+    async function applyDiff() {
+      const d = diffState;
+      if (!d) return;
+      const btn = $('diff-apply');
+      btn.disabled = true;
+      btn.textContent = '应用中…';
+      let nCat = 0, nLink = 0, nTitle = 0;
+      try {
+        const catPaths = [...document.querySelectorAll('#diff-body input[data-kind="cat"]:checked')]
+          .map(el => el.dataset.path.split('/'));
+        const linkIdx = [...document.querySelectorAll('#diff-body input[data-kind="link"]:checked')]
+          .map(el => +el.dataset.i);
+        const titleIdx = [...document.querySelectorAll('#diff-body input[data-kind="title"][value="browser"]:checked')]
+          .map(el => +el.dataset.i);
+
+        const catMap = {};
+        const ensureCat = (path) => {
+          let parentId = '';
+          for (const name of path) {
+            const key = parentId + '\u0000' + name;
+            if (!catMap[key]) {
+              let c = categories.find(x => x.parentId === parentId && x.name === name);
+              if (!c) {
+                c = { id: newId('c'), name, parentId, order: maxCatOrder(parentId) + 1, system: false };
+                categories.push(c);
+                nCat++;
+              }
+              catMap[key] = c.id;
+            }
+            parentId = catMap[key];
+          }
+          return parentId;
+        };
+        for (const p of catPaths) ensureCat(p);
+
+        for (const i of linkIdx) {
+          const l = d.browserOnlyLinks[i];
+          const categoryId = l.path.length ? ensureCat(l.path) : '';
+          links.push({ id: newId('l'), href: l.href, title: l.title, categoryId, order: maxLinkOrder(categoryId) + 1, addedAt: Date.now() });
+          nLink++;
+        }
+        for (const i of titleIdx) {
+          const t = d.titleDiff[i];
+          const l = links.find(x => x.id === t.id);
+          if (l) { l.title = t.browserTitle; nTitle++; }
+        }
+      } catch (err) {
+        showHint('导入失败：' + err.message, true);
+      }
+      btn.disabled = false;
+      btn.textContent = '应用所选';
+      $('diff-overlay').hidden = true;
+      diffState = null;
+      if (nCat || nLink || nTitle) {
+        commit();
+        showHint('导入完成：新增分类 ' + nCat + ' 个，新增链接 ' + nLink + ' 条，更新标题 ' + nTitle + ' 个（未同步）');
+      }
+    }
+    
+
+
+    // ================= 视图路由（hash）：#/ 首页展示，#/edit 编辑页 =================
+    function isEditView() {
+      return location.hash.indexOf('#/edit') === 0;
+    }
+
+    // 公开首页：全站导航展示（只读）。所有根级分类分组展示，系统「首页展示」置顶。
+    async function renderHomePage() {
+      homePage.style.display = 'block';
+      app.classList.remove('show'); // 双保险：进入首页一定隐藏编辑页
+      selectedTags.clear(); // 进入首页清空 TAG 选择：未选状态只显示提示，不带入编辑页筛选
+      await initData(); // 本地优先（编辑者本机实时反映）；访客自动回退服务器
+      renderPublicHome();
+    }
+
+    function renderPublicHome() {
+      homeLinksEl.innerHTML = '';
+      const q = homeSearchEl.value.trim();
+      if (q) { renderHomeSearchResults(q); return; } // 搜索优先：全站匹配结果替换首页网格
+      const home = categories.find(c => c.system);
+      if (!home) {
+        homeLinksEl.innerHTML = '<div class="empty">首页还没有配置内容</div>';
+        return;
+      }
+      // 只展示「首页展示」系统分类及其子分类（方块，只读）
+      selectedId = home.id;
+      renderHomeGrid(homeLinksEl, false);
+      // 下方：TAG 云 + 筛选结果区（未选 TAG 显示提示）
+      const zone = document.createElement('div');
+      zone.className = 'hg-group home-tagzone';
+      const zh = document.createElement('h3');
+      zh.textContent = '标签筛选';
+      zone.appendChild(zh);
+      const cloud = document.createElement('div');
+      cloud.className = 'tag-cloud';
+      zone.appendChild(cloud);
+      const results = document.createElement('div');
+      results.className = 'home-tag-results';
+      zone.appendChild(results);
+      homeLinksEl.appendChild(zone);
+      renderHomeTagCloud(cloud);
+      renderHomeTagResults(results);
+    }
+
+    // 首页搜索：全站匹配 URL/标题/TAG/分类，结果以方块展示（只读，复用 makeSquare）
+    function renderHomeSearchResults(q) {
+      homeLinksEl.innerHTML = '';
+      const found = searchLinks(q);
+      if (!found.length) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '没有匹配「' + q + '」的链接';
+        homeLinksEl.appendChild(d);
+        return;
+      }
+      const head = document.createElement('div');
+      head.className = 'home-search-head';
+      head.textContent = '全站搜索匹配 ' + found.length + ' 条：';
+      homeLinksEl.appendChild(head);
+      const grid = document.createElement('div');
+      grid.className = 'hg-grid';
+      for (const l of found) grid.appendChild(makeSquare(l, false));
+      homeLinksEl.appendChild(grid);
+    }
+
+    // 首页 TAG 云（横排）：点击切换筛选，选中后候选 TAG 收窄
+    function renderHomeTagCloud(container) {
+      container.innerHTML = '';
+      const pool = candidateLinks();
+      const m = {};
+      for (const l of pool) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
+      const rows = Object.entries(m).filter(([t]) => !selectedTags.has(t))
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const make = (t, n, sel) => {
+        const s = document.createElement('span');
+        s.className = 'tag-item' + (sel ? ' sel' : '');
+        const tx = document.createElement('span');
+        tx.textContent = t;
+        s.appendChild(tx);
+        const cnt = document.createElement('span');
+        cnt.className = 'n';
+        cnt.textContent = n;
+        s.appendChild(cnt);
+        s.addEventListener('click', () => {
+          if (sel) selectedTags.delete(t); else selectedTags.add(t);
+          renderHomeTagCloud(container);
+          renderHomeTagResults(container.nextElementSibling);
+          container.nextElementSibling.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        return s;
+      };
+      for (const t of selectedTags) container.appendChild(make(t, m[t] || 0, true));
+      if (!rows.length && !selectedTags.size) {
+        const d = document.createElement('div');
+        d.className = 'tag-empty';
+        d.textContent = '暂无标签';
+        container.appendChild(d);
+      }
+      for (const [t, n] of rows) container.appendChild(make(t, n, false));
+    }
+
+    // 首页 TAG 筛选结果：未选 TAG 显示提示；选中显示符合的链接（方块，只读）
+    function renderHomeTagResults(container) {
+      container.innerHTML = '';
+      if (!selectedTags.size) {
+        const d = document.createElement('div');
+        d.className = 'tag-hint';
+        d.textContent = '💡 选择 TAG 查看链接';
+        container.appendChild(d);
+        return;
+      }
+      const list = candidateLinks();
+      if (!list.length) {
+        const d = document.createElement('div');
+        d.className = 'empty';
+        d.textContent = '没有符合当前 TAG 筛选的链接';
+        container.appendChild(d);
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'hg-grid';
+      for (const l of list) grid.appendChild(makeSquare(l, false));
+      container.appendChild(grid);
+    }
+
+    function applyView() {
+      homePage.style.display = 'none';
+      app.classList.remove('show');
+      if (!admin) {
+        // 未登录：无论访问什么路径都只显示建设中（双击进入登录）
+        comingSoon.style.display = 'grid';
+        return;
+      }
+      if (isEditView()) {
+        showApp();
+      } else {
+        comingSoon.style.display = 'none';
+        renderHomePage();
+      }
+    }
+
+    // ================= 密码失效 =================
+    function handleAuthFail() {
+      localStorage.removeItem('piboy-links-admin-pwd');
+      admin = false;
+      app.classList.remove('show');
+      comingSoon.style.display = 'grid';
+      overlay.hidden = false;
+      loginMsg.textContent = '密码已失效，请重新输入';
+      pwdInput.focus();
+    }
+
+    // ================= 启动 =================
+    $('sync-btn').addEventListener('click', () => syncNow());
+    // 首页搜索：实时过滤；空关键词恢复首页网格与 TAG 筛选区
+    homeSearchEl.addEventListener('input', () => {
+      homeSearchClear.hidden = !homeSearchEl.value;
+      renderPublicHome();
+    });
+    homeSearchClear.addEventListener('click', () => {
+      homeSearchEl.value = '';
+      homeSearchClear.hidden = true;
+      renderPublicHome();
+      homeSearchEl.focus();
+    });
+    homeSearchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        homeSearchEl.value = '';
+        homeSearchClear.hidden = true;
+        renderPublicHome();
+      }
+    });
+    $('trash-btn').addEventListener('click', () => {
+      renderTrashList();
+      $('trash-overlay').hidden = false;
+    });
+    $('trash-close').addEventListener('click', () => { $('trash-overlay').hidden = true; });
+    $('trash-overlay').addEventListener('click', (e) => { if (e.target === $('trash-overlay')) $('trash-overlay').hidden = true; });
+    $('trash-empty-btn').addEventListener('click', () => {
+      if (!confirm('清空全部最近删除记录？不可恢复。')) return;
+      trash = [];
+      saveTrash();
+      renderTrashList();
+    });
+    $('top-btn').addEventListener('click', () => {
+      selectedId = 'top';
+      topPage = 0;
+      selectedTags.clear();
+      renderTree();
+      renderTagCloud();
+      renderSelect();
+      renderLinks();
+    });
+    $('tag-clear').addEventListener('click', () => {
+      selectedTags.clear();
+      renderTagCloud();
+      renderLinks();
+    });
+    $('tag-edit-btn').addEventListener('click', () => {
+      renderTagEdit();
+      $('tag-edit-overlay').hidden = false;
+    });
+    $('tag-edit-close').addEventListener('click', () => { $('tag-edit-overlay').hidden = true; });
+    $('tag-edit-overlay').addEventListener('click', (e) => { if (e.target === $('tag-edit-overlay')) $('tag-edit-overlay').hidden = true; });
+
+    // 清理分类：删除所有非首页展示（含其子孙）的分类，其下链接变为未分类
+
+    // 清理分类：删除所有非首页展示（含其子孙）的分类，其下链接变为未分类
+    $('clean-btn').addEventListener('click', () => {
+      const homeIds = categories.filter(c => c.system).map(c => c.id);
+      const keep = new Set(homeIds);
+      const collect = (ids) => {
+        for (const c of categories) {
+          if (ids.has(c.parentId) && !ids.has(c.id)) { ids.add(c.id); collect(ids); }
+        }
+      };
+      collect(keep);
+      const removeCount = categories.filter(c => !keep.has(c.id)).length;
+      if (!removeCount) { showHint('没有非首页展示的分类', true); return; }
+      if (!confirm('将删除 ' + removeCount + ' 个非首页展示的分类，其下链接会变为未分类。确定？')) return;
+      for (const l of links) {
+        if (l.categoryId && !keep.has(l.categoryId)) l.categoryId = '';
+      }
+      categories = categories.filter(c => keep.has(c.id));
+      if (selectedId !== 'all' && !categories.some(c => c.id === selectedId)) selectedId = 'all';
+      commit();
+      showHint('已清理：删除 ' + removeCount + ' 个分类，链接已变为未分类（未同步）');
+    });
+
+    // ===== 链接可达性检查（分批即时显示，可终止）=====
+    let checkMap = null; // href -> true(可达) | false(不可达) | 'skip'(内网跳过)
+    let checking = false;
+    let checkCancel = false;
+    // 浏览器侧可达探测（no-cors）：以用户能否访问为准。
+    // no-cors 只要网络层有响应（含 403 挑战页）都算可达；超时/拒绝才不可达。
+    // 提高可靠性：超时 10s，失败重试一次，仍失败再试站点根路径。
+    function browserProbe(url) {
+      const tryOne = (u, timeout) => new Promise((resolve) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeout);
+        fetch(u, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal })
+          .then(() => { clearTimeout(t); resolve(true); })
+          .catch(() => { clearTimeout(t); resolve(false); });
+      });
+      return tryOne(url, 10000).then(ok => {
+        if (ok) return true;
+        return tryOne(url, 10000).then(ok2 => {
+          if (ok2) return true;
+          // 最后试根路径（有些站点具体路径有挑战但根可达）
+          try { return tryOne(new URL(url).origin + '/', 10000); } catch (e) { return false; }
+        });
+      });
+    }
+    $('check-btn').addEventListener('click', async () => {
+      if (checking) { checkCancel = true; showHint('正在终止…'); return; }
+      // 检查当前筛选结果（TAG / 搜索 / 排行 / 分类视图）
+      const list = currentViewLinks();
+      const urls = [...new Set(list.map(l => l.href))];
+      if (!urls.length) { showHint('当前视图没有可检查的链接', true); return; }
+      checking = true;
+      checkCancel = false;
+      const btn = $('check-btn');
+      btn.textContent = '终止';
+      checkMap = {};
+      renderLinks();
+      const BATCH = 10;
+      let fail = 0, skip = 0, done = 0;
+      for (let i = 0; i < urls.length; i += BATCH) {
+        if (checkCancel) break;
+        const batch = urls.slice(i, i + BATCH);
+        try {
+          const res = await fetch('/api/links/check-reach', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Password': adminPwd() },
+            body: JSON.stringify({ urls: batch }),
+          });
+          if (res.status === 401) { handleAuthFail(); checking = false; btn.textContent = '检查可达'; return; }
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) { showHint(d.error || '检查失败', true); break; }
+          for (const r of d.results) {
+            checkMap[r.url] = r.skipped ? 'skip' : r.ok;
+            done++;
+            if (r.skipped) skip++;
+            else if (!r.ok) fail++;
+          }
+          // 服务器判失败/跳过的（墙外/内网），用浏览器复核：你能访问就标绿
+          const needProbe = d.results.filter(r => !r.ok).map(r => r.url);
+          if (needProbe.length) {
+            const pr = await Promise.all(needProbe.map(async (u) => ({ u, ok: await browserProbe(u) })));
+            for (const { u, ok } of pr) {
+              const prev = checkMap[u];
+              if (ok) {
+                checkMap[u] = true;
+                if (prev === 'skip') skip--; else fail--;
+              } else if (prev === 'skip') {
+                checkMap[u] = false; // 内网且浏览器也打不开 → 红
+                skip--; fail++;
+              }
+            }
+          }
+        } catch (e) { showHint('网络错误，已停止', true); break; }
+        renderLinks(); // 每批完成即时刷新红点（已含浏览器复核结果）
+      }
+      checking = false;
+      btn.textContent = '检查可达';
+      if (checkCancel) showHint('已终止：完成 ' + done + '，不可达 ' + fail + (skip ? '，内网跳过 ' + skip : ''));
+      else showHint('检查完成：可达 ' + (done - fail - skip) + '，不可达 ' + fail + (skip ? '，内网跳过 ' + skip : ''));
+    });
+    // 每分钟自动同步：存在未同步修改且在线时
+    setInterval(() => { if (admin && dirty && !syncing) syncNow(); }, 60000);
+    window.addEventListener('hashchange', applyView);
+    applyView();
+  </script>
+</body>
+</html>
