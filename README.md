@@ -87,3 +87,9 @@ sudo bash deploy/install.sh
 ## 致谢
 
 - 前端图标：[Tabler Icons](https://tabler.io/icons)（内联 SVG）
+
+## 部署
+
+- 前端：`cp index.html /var/www/links-site/`
+- 后端：`go build -o dist/piboy-linksd ./server && sudo systemctl restart piboy-linksd`
+- 服务：systemd `piboy-linksd`，监听 `127.0.0.1:8092`，nginx `/api/links/` 反代
