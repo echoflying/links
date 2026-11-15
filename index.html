@@ -1485,11 +1485,42 @@
     }
 
     // ===== TAG 云与筛选 =====
+    // TAG 大小写不敏感聚合：key=小写；display=链接数最多的原始写法（相同取先出现）；count=链接数
+    function tagCounts(pool) {
+      const m = new Map();
+      let seq = 0;
+      for (const l of pool) {
+        const seen = new Set();
+        for (const t of (l.tags || [])) {
+          const key = t.toLowerCase();
+          if (seen.has(key)) continue; // 同一链接内的大小写变体只计一次
+          seen.add(key);
+          let e = m.get(key);
+          if (!e) { e = { key, count: 0, forms: new Map(), order: seq++ }; m.set(key, e); }
+          e.count++;
+          e.forms.set(t, (e.forms.get(t) || 0) + 1);
+        }
+      }
+      const rows = [];
+      for (const e of m.values()) {
+        let display = e.key, bestN = -1;
+        for (const [form, n] of e.forms) { if (n > bestN) { display = form; bestN = n; } }
+        rows.push({ key: e.key, display, count: e.count, order: e.order });
+      }
+      return rows;
+    }
+    // 全局显示名：按全部链接的数量决定（筛选收窄时显示名保持稳定）
+    function tagDisplayMap() {
+      const m = new Map();
+      for (const r of tagCounts(links)) m.set(r.key, r.display);
+      return m;
+    }
     // 当前筛选池：选中 TAG 时 = 同时包含所有选中 TAG 的链接；否则全部链接
+    // selectedTags 存小写 key，匹配时忽略大小写
     function candidateLinks() {
       if (!selectedTags.size) return links;
       return links.filter(l => {
-        const ts = l.tags || [];
+        const ts = (l.tags || []).map(t => t.toLowerCase());
         for (const t of selectedTags) if (!ts.includes(t)) return false;
         return true;
       });
@@ -1516,11 +1547,13 @@
       if (!el) return;
       el.innerHTML = '';
       const pool = candidateLinks();
-      const m = {};
-      for (const l of pool) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
-      const rows = Object.entries(m).filter(([t]) => !selectedTags.has(t))
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-      const make = (t, n, sel) => {
+      const counts = tagCounts(pool);
+      const disp = tagDisplayMap();
+      const byKey = new Map(counts.map(r => [r.key, r]));
+      const rows = counts.filter(r => !selectedTags.has(r.key))
+        .sort((a, b) => b.count - a.count || a.display.localeCompare(b.display));
+      const make = (key, n, sel) => {
+        const t = disp.get(key) || (byKey.get(key) && byKey.get(key).display) || key;
         const s = document.createElement('span');
         s.className = 'tag-item' + (sel ? ' sel' : '');
         s.textContent = t;
@@ -1536,7 +1569,7 @@
             renderTree();
             renderSelect();
           }
-          if (sel) selectedTags.delete(t); else selectedTags.add(t);
+          if (sel) selectedTags.delete(key); else selectedTags.add(key);
           // 分类与 TAG 互斥：选中 TAG 时清掉分类选择
           if (selectedId !== 'all' && selectedTags.size) {
             selectedId = 'all';
@@ -1549,23 +1582,21 @@
         });
         return s;
       };
-      for (const t of selectedTags) el.appendChild(make(t, m[t] || 0, true));
+      for (const key of selectedTags) el.appendChild(make(key, (byKey.get(key) || {}).count || 0, true));
       if (!rows.length && !selectedTags.size) {
         const d = document.createElement('div');
         d.className = 'tag-empty';
         d.textContent = '暂无标签';
         el.appendChild(d);
       }
-      for (const [t, n] of rows) el.appendChild(make(t, n, false));
+      for (const r of rows) el.appendChild(make(r.key, r.count, false));
     }
 
     // ===== 编辑 TAG：展示全部 TAG + 数量，可删除（二次确认） =====
     function renderTagEdit() {
       const body = $('tag-edit-body');
       if (!body) return;
-      const m = {};
-      for (const l of links) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
-      const rows = Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      const rows = tagCounts(links).sort((a, b) => b.count - a.count || a.display.localeCompare(b.display));
       $('tag-edit-summary').textContent = '共 ' + rows.length + ' 个标签，点击删除需确认';
       body.innerHTML = '';
       if (!rows.length) {
@@ -1573,7 +1604,7 @@
         $('tag-edit-cnt').textContent = '';
         return;
       }
-      for (const [tag, n] of rows) {
+      for (const { key, display: tag, count: n } of rows) {
         const row = document.createElement('div');
         row.className = 'tag-edit-row';
         const nm = document.createElement('span');
@@ -1587,12 +1618,15 @@
         del.innerHTML = ticon('x', 15);
         del.title = '删除标签';
         del.addEventListener('click', () => {
-          if (!confirm('删除标签「' + tag + '」？将从 ' + n + ' 个链接中移除。')) return;
+          if (!confirm('删除标签「' + tag + '」？将从 ' + n + ' 个链接中移除（含大小写变体）。')) return;
           let removed = 0;
           for (const l of links) {
-            if (l.tags && l.tags.includes(tag)) { l.tags = l.tags.filter(t => t !== tag); removed++; }
+            if (l.tags && l.tags.some(t => t.toLowerCase() === key)) {
+              l.tags = l.tags.filter(t => t.toLowerCase() !== key);
+              removed++;
+            }
           }
-          if (selectedTags.has(tag)) selectedTags.delete(tag);
+          selectedTags.delete(key);
           commit();
           renderTagEdit();
         });
@@ -3516,11 +3550,13 @@
     function renderHomeTagCloud(container) {
       container.innerHTML = '';
       const pool = candidateLinks();
-      const m = {};
-      for (const l of pool) for (const t of (l.tags || [])) m[t] = (m[t] || 0) + 1;
-      const rows = Object.entries(m).filter(([t]) => !selectedTags.has(t))
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-      const make = (t, n, sel) => {
+      const counts = tagCounts(pool);
+      const disp = tagDisplayMap();
+      const byKey = new Map(counts.map(r => [r.key, r]));
+      const rows = counts.filter(r => !selectedTags.has(r.key))
+        .sort((a, b) => b.count - a.count || a.display.localeCompare(b.display));
+      const make = (key, n, sel) => {
+        const t = disp.get(key) || (byKey.get(key) && byKey.get(key).display) || key;
         const s = document.createElement('span');
         s.className = 'tag-item' + (sel ? ' sel' : '');
         const tx = document.createElement('span');
@@ -3531,21 +3567,21 @@
         cnt.textContent = n;
         s.appendChild(cnt);
         s.addEventListener('click', () => {
-          if (sel) selectedTags.delete(t); else selectedTags.add(t);
+          if (sel) selectedTags.delete(key); else selectedTags.add(key);
           renderHomeTagCloud(container);
           renderHomeTagResults(container.nextElementSibling);
           container.nextElementSibling.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
         return s;
       };
-      for (const t of selectedTags) container.appendChild(make(t, m[t] || 0, true));
+      for (const key of selectedTags) container.appendChild(make(key, (byKey.get(key) || {}).count || 0, true));
       if (!rows.length && !selectedTags.size) {
         const d = document.createElement('div');
         d.className = 'tag-empty';
         d.textContent = '暂无标签';
         container.appendChild(d);
       }
-      for (const [t, n] of rows) container.appendChild(make(t, n, false));
+      for (const r of rows) container.appendChild(make(r.key, r.count, false));
     }
 
     // 首页 TAG 筛选结果：未选 TAG 显示提示；选中显示符合的链接（方块，只读）
