@@ -856,6 +856,27 @@
       margin: 0 auto;
     }
     .hp-header .brand { display: flex; align-items: baseline; gap: 12px; }
+    /* ===== 便利贴 ===== */
+    .hp-note-link { margin-left: 10px; color: var(--green); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .hp-note-link:hover { text-decoration: underline; }
+    #note-page { display: none; min-height: 100vh; }
+    #note-page.on { display: flex; flex-direction: column; }
+    .note-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 10; }
+    .note-head h1 { margin: 0; font-size: 18px; letter-spacing: .05em; }
+    .note-head .note-status { font-size: 12px; color: var(--faint); margin-left: auto; }
+    .note-head a { color: var(--green); text-decoration: none; font-size: 14px; }
+    .note-head a:hover { text-decoration: underline; }
+    .note-body { flex: 1; display: flex; gap: 16px; padding: 16px 20px; min-height: 0; }
+    .note-left, .note-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .note-left .note-label, .note-right .note-label { font-size: 13px; color: var(--faint); margin-bottom: 6px; }
+    #note-text, #note-preview { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel); color: var(--text); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; min-height: 70vh; }
+    #note-text:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,.12); }
+    #note-preview { overflow: auto; white-space: pre-wrap; word-break: break-word; }
+    #note-preview:empty::before { content: '（预览区，输入后自动显示）'; color: var(--faint); }
+    @media (max-width: 760px) {
+      .note-body { flex-direction: column; }
+      #note-text, #note-preview { min-height: 40vh; }
+    }
     .hp-header h1 { margin: 0; font-size: 22px; letter-spacing: .08em; }
     .hp-header .brand p { margin: 0; color: var(--faint); font-size: 13px; }
     /* 首页搜索框 */
@@ -958,6 +979,7 @@
         <button id="home-search-clear" type="button" class="hp-search-clear" title="清除搜索" hidden>×</button>
       </div>
       <a class="hp-edit" href="#/edit">管理编辑</a>
+      <a class="hp-note-link" href="#/note">📝 便利贴</a>
     </header>
     <main class="hp-main">
       <div id="home-links"></div>
@@ -971,6 +993,25 @@
       <p>收藏导航</p>
       <button id="gate-enter" type="button">输入密码进入</button>
       <span class="gate-tip">私人收藏导航 · 凭密码访问</span>
+    </div>
+  </div>
+
+  <!-- 便利贴（#/note 独立视图，本地自动保存，不过期） -->
+  <div id="note-page">
+    <header class="note-head">
+      <h1>📝 便利贴</h1>
+      <a href="#/">← 返回首页</a>
+      <span class="note-status" id="note-status">本地保存 · 不过期</span>
+    </header>
+    <div class="note-body">
+      <div class="note-left">
+        <div class="note-label">编辑（自动保存）</div>
+        <textarea id="note-text" placeholder="在这里记录…（内容实时保存到本浏览器，关闭页面不丢失）" spellcheck="false"></textarea>
+      </div>
+      <div class="note-right">
+        <div class="note-label">预览</div>
+        <div id="note-preview"></div>
+      </div>
     </div>
   </div>
 
@@ -1287,6 +1328,10 @@
 
     const $ = (id) => document.getElementById(id);
     const homePage = $('home-page');
+    const notePage = $('note-page');
+    const noteTextEl = $('note-text');
+    const notePreviewEl = $('note-preview');
+    const noteStatusEl = $('note-status');
     const homeLinksEl = $('home-links');
     const homeSearchEl = $('home-search');
     const homeSearchClear = $('home-search-clear');
@@ -3487,6 +3532,31 @@
       return location.hash.indexOf('#/edit') === 0;
     }
 
+    // ===== 便利贴（#/note）：本地自动保存，不过期不删除 =====
+    function isNoteView() {
+      return location.hash.indexOf('#/note') === 0;
+    }
+    const NOTE_KEY = 'piboy-links-note';
+    function renderNotePage() {
+      notePage.classList.add('on');
+      const text = noteTextEl.value;
+      notePreviewEl.textContent = text;
+    }
+    function initNotePage() {
+      try {
+        const saved = localStorage.getItem(NOTE_KEY);
+        if (saved) noteTextEl.value = saved;
+      } catch (e) {}
+      notePreviewEl.textContent = noteTextEl.value;
+      noteTextEl.addEventListener('input', () => {
+        try {
+          localStorage.setItem(NOTE_KEY, noteTextEl.value);
+          noteStatusEl.textContent = '已保存 ' + new Date().toLocaleTimeString();
+        } catch (e) {}
+        notePreviewEl.textContent = noteTextEl.value;
+      });
+    }
+
     // 公开首页：全站导航展示（只读）。所有根级分类分组展示，系统「首页展示」置顶。
     async function renderHomePage() {
       homePage.style.display = 'block';
@@ -3611,6 +3681,7 @@
     function applyView() {
       homePage.style.display = 'none';
       app.classList.remove('show');
+      notePage.classList.remove('on');
       if (!admin) {
         // 未登录：无论访问什么路径都只显示建设中（双击进入登录）
         comingSoon.style.display = 'grid';
@@ -3618,6 +3689,9 @@
       }
       if (isEditView()) {
         showApp();
+      } else if (isNoteView()) {
+        comingSoon.style.display = 'none';
+        renderNotePage();
       } else {
         comingSoon.style.display = 'none';
         renderHomePage();
@@ -3793,6 +3867,7 @@
     });
     // 每分钟自动同步：存在未同步修改且在线时
     setInterval(() => { if (admin && dirty && !syncing) syncNow(); }, 60000);
+    initNotePage();
     window.addEventListener('hashchange', applyView);
     applyView();
   </script>
