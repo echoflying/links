@@ -859,23 +859,22 @@
     /* ===== 便利贴 ===== */
     .hp-note-link { margin-left: 10px; color: var(--green); text-decoration: none; font-weight: 600; font-size: 14px; }
     .hp-note-link:hover { text-decoration: underline; }
-    #note-page { display: none; min-height: 100vh; }
-    #note-page.on { display: flex; flex-direction: column; }
-    .note-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 10; }
+    #note-page { display: none; }
+    /* 高度避开底部固定的 ICP 备案，页面本身不滚动 */
+    #note-page.on { display: flex; flex-direction: column; height: calc(100vh - 30px); overflow: hidden; }
+    .note-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); flex-shrink: 0; }
     .note-head h1 { margin: 0; font-size: 18px; letter-spacing: .05em; }
     .note-head .note-status { font-size: 12px; color: var(--faint); margin-left: auto; }
     .note-head a { color: var(--green); text-decoration: none; font-size: 14px; }
     .note-head a:hover { text-decoration: underline; }
-    .note-body { flex: 1; display: flex; gap: 16px; padding: 16px 20px; min-height: 0; }
+    .note-body { flex: 1; display: flex; gap: 16px; padding: 16px 20px 8px; min-height: 0; overflow: hidden; }
     .note-left, .note-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .note-left .note-label, .note-right .note-label { font-size: 13px; color: var(--faint); margin-bottom: 6px; }
-    #note-text, #note-preview { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel); color: var(--text); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; min-height: 70vh; }
-    #note-text:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,.12); }
-    #note-preview { overflow: auto; white-space: pre-wrap; word-break: break-word; }
-    #note-preview:empty::before { content: '（预览区，输入后自动显示）'; color: var(--faint); }
+    .note-left .note-label, .note-right .note-label { font-size: 13px; color: var(--faint); margin-bottom: 6px; flex-shrink: 0; }
+    #note-text, #note-text2 { flex: 1; min-height: 0; resize: none; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel); color: var(--text); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; }
+    #note-text:focus, #note-text2:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,.12); }
     @media (max-width: 760px) {
       .note-body { flex-direction: column; }
-      #note-text, #note-preview { min-height: 40vh; }
+      .note-left, .note-right { min-height: 0; }
     }
     .hp-header h1 { margin: 0; font-size: 22px; letter-spacing: .08em; }
     .hp-header .brand p { margin: 0; color: var(--faint); font-size: 13px; }
@@ -1005,12 +1004,12 @@
     </header>
     <div class="note-body">
       <div class="note-left">
-        <div class="note-label">编辑（自动保存）</div>
+        <div class="note-label">便签 1（自动保存）</div>
         <textarea id="note-text" placeholder="在这里记录…（内容实时保存到本浏览器，关闭页面不丢失）" spellcheck="false"></textarea>
       </div>
       <div class="note-right">
-        <div class="note-label">预览</div>
-        <div id="note-preview"></div>
+        <div class="note-label">便签 2（自动保存）</div>
+        <textarea id="note-text2" placeholder="第二个便签…（同样实时保存）" spellcheck="false"></textarea>
       </div>
     </div>
   </div>
@@ -1330,7 +1329,7 @@
     const homePage = $('home-page');
     const notePage = $('note-page');
     const noteTextEl = $('note-text');
-    const notePreviewEl = $('note-preview');
+    const noteText2El = $('note-text2');
     const noteStatusEl = $('note-status');
     const homeLinksEl = $('home-links');
     const homeSearchEl = $('home-search');
@@ -3537,24 +3536,27 @@
       return location.hash.indexOf('#/note') === 0;
     }
     const NOTE_KEY = 'piboy-links-note';
+    const NOTE_KEY2 = 'piboy-links-note2';
     function renderNotePage() {
       notePage.classList.add('on');
-      const text = noteTextEl.value;
-      notePreviewEl.textContent = text;
     }
     function initNotePage() {
       try {
         const saved = localStorage.getItem(NOTE_KEY);
         if (saved) noteTextEl.value = saved;
+        const saved2 = localStorage.getItem(NOTE_KEY2);
+        if (saved2) noteText2El.value = saved2;
       } catch (e) {}
-      notePreviewEl.textContent = noteTextEl.value;
-      noteTextEl.addEventListener('input', () => {
-        try {
-          localStorage.setItem(NOTE_KEY, noteTextEl.value);
-          noteStatusEl.textContent = '已保存 ' + new Date().toLocaleTimeString();
-        } catch (e) {}
-        notePreviewEl.textContent = noteTextEl.value;
-      });
+      const bindSave = (el, key) => {
+        el.addEventListener('input', () => {
+          try {
+            localStorage.setItem(key, el.value);
+            noteStatusEl.textContent = '已保存 ' + new Date().toLocaleTimeString();
+          } catch (e) {}
+        });
+      };
+      bindSave(noteTextEl, NOTE_KEY);
+      bindSave(noteText2El, NOTE_KEY2);
     }
 
     // 公开首页：全站导航展示（只读）。所有根级分类分组展示，系统「首页展示」置顶。
