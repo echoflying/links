@@ -859,6 +859,11 @@
     /* ===== 便利贴 ===== */
     .hp-note-link { margin-left: 10px; color: var(--green); text-decoration: none; font-weight: 600; font-size: 14px; }
     .hp-note-link:hover { text-decoration: underline; }
+    #add-page { display: none; }
+    #add-page.on { display: flex; flex-direction: column; height: calc(100vh - 64px); height: calc(100dvh - 64px); overflow: hidden; }
+    .add-body { flex: 1; min-height: 0; padding: 20px 4vw; overflow: auto; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    .add-body .add-card { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .add-body .add-card input { width: 100%; box-sizing: border-box; }
     #note-page { display: none; }
     /* 高度避开底部固定的 ICP 备案，页面本身不滚动 */
     #note-page.on { display: flex; flex-direction: column; height: calc(100vh - 64px); height: calc(100dvh - 64px); overflow: hidden; }
@@ -979,6 +984,7 @@
       </div>
       <a class="hp-edit" href="#/edit">管理编辑</a>
       <a class="hp-note-link" href="#/note">📝 便利贴</a>
+      <a class="hp-note-link" href="#/add">＋ 添加链接</a>
     </header>
     <main class="hp-main">
       <div id="home-links"></div>
@@ -1010,6 +1016,22 @@
       <div class="note-right">
         <div class="note-label">便签 2（自动保存）</div>
         <textarea id="note-text2" placeholder="第二个便签…（同样实时保存）" spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- 独立添加链接（#/add 视图） -->
+  <div id="add-page">
+    <header class="note-head">
+      <h1>＋ 添加链接</h1>
+      <a href="#/">← 返回首页</a>
+      <span class="note-status">Enter 确认 · Esc 返回 · 拖页签图标可带出标题</span>
+    </header>
+    <div class="add-body">
+      <div class="card add-card">
+        <input id="add-title-input" type="text" placeholder="标题（可留空）" autocomplete="off" spellcheck="false">
+        <input id="add-url-input" type="text" placeholder="粘贴链接 / 拖页签图标，回车确认" autocomplete="off" spellcheck="false">
+        <div class="add-tip">拖页签图标可带出标题，重新拖一遍可更新；Enter 确认，Esc 返回</div>
       </div>
     </div>
   </div>
@@ -1330,6 +1352,9 @@
     const notePage = $('note-page');
     const noteTextEl = $('note-text');
     const noteText2El = $('note-text2');
+    const addPage = $('add-page');
+    const addTitleInput = $('add-title-input');
+    const addUrlInput = $('add-url-input');
     const noteStatusEl = $('note-status');
     const homeLinksEl = $('home-links');
     const homeSearchEl = $('home-search');
@@ -3559,6 +3584,101 @@
     function isNoteView() {
       return location.hash.indexOf('#/note') === 0;
     }
+
+    // ===== 独立添加链接（#/add） =====
+    function isAddView() {
+      return location.hash.indexOf('#/add') === 0;
+    }
+    function renderAddView() {
+      addPage.classList.add('on');
+      addTitleInput.value = '';
+      addUrlInput.value = '';
+      addUrlInput.focus();
+      bindAddPage();
+    }
+    function bindAddPage() {
+      // 聚焦 URL 框时从剪贴板读取：判断格式（标题\nURL / 纯URL / 非链接）
+      addUrlInput.addEventListener('focus', async () => {
+        if (addUrlInput._pasted || addUrlInput.value.trim()) return;
+        try {
+          const t = await navigator.clipboard.readText();
+          if (!t || !t.trim()) return;
+          const { title, url } = parseClipboard(t);
+          if (url) {
+            if (title) addTitleInput.value = title;
+            addUrlInput.value = url;
+            addUrlInput.select();
+            addUrlInput._pasted = true;
+          } else if (addTitleInput.value === '') {
+            addTitleInput.value = t.trim().slice(0, 120);
+          }
+        } catch (e) { }
+      });
+      addUrlInput.addEventListener('click', () => { if (addUrlInput.value) addUrlInput.select(); });
+
+      // 从拖拽数据提取 标题 + URL
+      const extract = (e) => {
+        const html = e.dataTransfer.getData('text/html') || '';
+        const plain = e.dataTransfer.getData('text/plain') || '';
+        const uri = e.dataTransfer.getData('text/uri-list') || '';
+        let title = '', url = '';
+        const am = html.match(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+        if (am) { url = am[1]; title = am[2].replace(/<[^>]+>/g, '').trim(); }
+        if (!url) { const um = (uri || plain).match(/https?:\/\/\S+/i); if (um) url = um[0].trim(); }
+        if (!url) { const pm = plain.match(/https?:\/\/\S+/i); if (pm) url = pm[0].trim(); }
+        if (!title && url) {
+          const lines = plain.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+          if (lines.length >= 2 && lines[1].includes(url)) title = lines[0];
+        }
+        return { title, url };
+      };
+      const fill = (e) => {
+        const { title, url } = extract(e);
+        if (!url) return false;
+        if (title) { addTitleInput.value = title; addTitleInput.select(); }
+        addUrlInput.value = url;
+        addUrlInput.select();
+        return true;
+      };
+      const card = addPage.querySelector('.add-card');
+      card.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'link'; });
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (fill(e)) addUrlInput.focus();
+      });
+
+      const confirm = (e) => {
+        if (e.key === 'Enter') commitAddView();
+        else if (e.key === 'Escape') location.hash = '#/';
+      };
+      addTitleInput.addEventListener('keydown', confirm);
+      addUrlInput.addEventListener('keydown', confirm);
+    }
+    function commitAddView() {
+      const raw = addUrlInput.value.trim();
+      if (!raw) { addUrlInput.focus(); return; }
+      let s = raw;
+      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) s = 'https://' + s;
+      let href;
+      try {
+        const u = new URL(s);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw 0;
+        href = u.href;
+      } catch (e) { showHint('链接格式不对', true); addUrlInput.select(); return; }
+      if (links.some(l => l.href === href)) {
+        showHint('这个链接已存在', true);
+        addUrlInput.select();
+        return;
+      }
+      const nl = {
+        id: newId('l'), href, title: addTitleInput.value.trim(), categoryId: '',
+        order: 0, addedAt: Date.now(), tags: [],
+      };
+      for (const l of links) if (!l.categoryId) l.order += 1;
+      links.push(nl);
+      commit();
+      location.hash = '#/'; // 添加完成回到首页
+    }
     const NOTE_KEY = 'piboy-links-note';
     const NOTE_KEY2 = 'piboy-links-note2';
     function renderNotePage() {
@@ -3708,6 +3828,7 @@
       homePage.style.display = 'none';
       app.classList.remove('show');
       notePage.classList.remove('on');
+      addPage.classList.remove('on');
       if (!admin) {
         // 未登录：无论访问什么路径都只显示建设中（双击进入登录）
         comingSoon.style.display = 'grid';
@@ -3718,6 +3839,9 @@
       } else if (isNoteView()) {
         comingSoon.style.display = 'none';
         renderNotePage();
+      } else if (isAddView()) {
+        comingSoon.style.display = 'none';
+        renderAddView();
       } else {
         comingSoon.style.display = 'none';
         renderHomePage();
