@@ -2680,6 +2680,29 @@
       wrap.appendChild(sec);
     }
 
+    // 首页最近添加：按添加时间排序，固定两行 × 5 个（10 个），复用热门区样式
+    function renderAddedSection(wrap, withAdmin) {
+      const added = links
+        .filter(l => l.addedAt)
+        .sort((a, b) => b.addedAt - a.addedAt || (a.title || a.href).localeCompare(b.title || b.href))
+        .slice(0, 10);
+      if (!added.length) return;
+      const sec = document.createElement('div');
+      sec.className = 'hg-group hot-sec';
+      const head = document.createElement('div');
+      head.className = 'hot-head';
+      const lbl = document.createElement('span');
+      lbl.className = 'hot-lbl';
+      lbl.innerHTML = ticon('plus', 14) + ' <span>最近添加</span>';
+      head.appendChild(lbl);
+      sec.appendChild(head);
+      const grid = document.createElement('div');
+      grid.className = 'hg-grid';
+      for (const l of added) grid.appendChild(makeSquare(l, withAdmin));
+      sec.appendChild(grid);
+      wrap.appendChild(sec);
+    }
+
     function renderHomeGrid(container, withAdmin = admin) {
       container = container || linksEl;
       container.innerHTML = '';
@@ -2687,6 +2710,7 @@
       wrap.id = 'homegrid';
       renderHotSection(wrap, withAdmin); // 顶部：点击最多
       renderRecentSection(wrap, withAdmin); // 次位：最近访问
+      renderAddedSection(wrap, withAdmin); // 第三：最近添加
       const direct = links.filter(l => l.categoryId === selectedId);
       if (direct.length) {
         const g = document.createElement('div');
